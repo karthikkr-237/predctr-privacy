@@ -12,7 +12,7 @@ Those are left out on purpose.
 ## My promise
 
 This is the exact code that runs on predctr.app for everything listed below. Not a cleaned-up version or a sample:
-it's copied word for word from Predctr's own code. These parts last changed at commit `9d37717`.
+it's copied word for word from Predctr's own code. These parts last changed at commit `50fafe9`.
 
 It stays that way. Whenever any of these parts change, this repo is updated first, and only then does the change go
 live. Predctr's own deploy refuses to go ahead until it is.
@@ -33,7 +33,7 @@ predctr.app@gmail.com and I'll fix it and explain it publicly.
 | Your SRN isn't stored, only a keyed fingerprint of it. | [src/crypto.js](src/crypto.js#L64), [src/users.js](src/users.js#L6-L71) |
 | Your name, marks, attendance and PESU sign-in are stored sealed, and the key isn't in the database. | [src/vault.js](src/vault.js), [src/crypto.js](src/crypto.js#L23) |
 | On your device, you stay signed in with a random token. Only its SHA-256 is stored. | [src/app.js](src/app.js#L6-L18) |
-| *Delete my account* removes everything about you, at once. | [src/app.js](src/app.js#L80-L91), [src/app.js](src/app.js#L22-L39) |
+| *Delete my account* removes everything about you, at once. | [src/app.js](src/app.js#L80-L90), [src/app.js](src/app.js#L22-L39) |
 | What's stored, column by column. | [SCHEMA.md](SCHEMA.md) |
 
 ## Files
