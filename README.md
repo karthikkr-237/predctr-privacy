@@ -9,9 +9,18 @@ PESU Academy, what's stored and how it's encrypted, and what *Delete my account*
 **What isn't:** everything that makes Predctr what it is, like the screens, predictions, marks alerts and leaderboards.
 Those are left out on purpose.
 
-**One honest limit:** code on GitHub can't prove what a server is running. Everything here was copied from Predctr's
-code at commit `31e2789`, and it's republished whenever these parts change. It's more than a promise, but it is
-not proof. If something here doesn't match what the site does, write to predctr.app@gmail.com.
+## My promise
+
+This is the exact code that runs on predctr.app for everything listed below. Not a cleaned-up version or a sample:
+it's copied word for word from Predctr's own code, at commit `274ee3f`.
+
+It stays that way. Whenever any of these parts change, this repo is updated first, and only then does the change go
+live. Predctr's own deploy refuses to go ahead until it is.
+
+I take full responsibility for this. If you ever find a difference between this code and what Predctr does, write to
+predctr.app@gmail.com and I'll fix it and explain it publicly.
+
+— Karthik K R, who builds Predctr
 
 ## Each promise, and the code that keeps it
 
