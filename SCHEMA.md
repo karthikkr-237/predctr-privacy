@@ -1,0 +1,205 @@
+# What Predctr's database holds
+
+Every table and column, built from Predctr's own database setup files. "Sealed" means encrypted with AES-256-GCM: the
+key is kept only in Predctr's server settings, never in the database, so a copy of the database can't be read.
+
+## Tables with something about you
+
+### alert_queue
+Students with an alert waiting to go out.
+
+| Column | What it holds |
+|---|---|
+| user_id | your account id |
+| at | when it was queued |
+
+### app_sessions
+Your sign-ins to Predctr, one per device.
+
+| Column | What it holds |
+|---|---|
+| token_hash | SHA-256 of the random token in your cookie (the token itself isn't kept) |
+| user_id | your account id |
+| created | when you signed in |
+| expires | when it ends |
+
+### badges
+Top 10 share cards you made.
+
+| Column | What it holds |
+|---|---|
+| code | the card's check code |
+| user_id | your account id |
+| board | which board |
+| scope | section, campus or RR + EC |
+| sem | semester |
+| rank | your rank on it |
+| what | Final ISA, SGPA or CGPA |
+| at | when |
+
+### feedback
+Reports you send from You → Report.
+
+| Column | What it holds |
+|---|---|
+| id | a number |
+| user_id | your account id |
+| text | sealed (encrypted): what you wrote |
+| created | when |
+| reply | sealed (encrypted): the answer |
+| replied | when it was answered |
+
+### login_attempts
+Wrong-password counts, to stop guessing.
+
+| Column | What it holds |
+|---|---|
+| srn | a keyed fingerprint of the SRN or the network address (never either one itself) |
+| fails | wrong tries in the window |
+| window_start | when the 15-minute window began |
+
+### push_subs
+Devices that get your alerts.
+
+| Column | What it holds |
+|---|---|
+| endpoint | the address your browser gave for alerts |
+| user_id | your account id |
+| created | when alerts were turned on |
+| seen | when the device last checked in |
+| last_status | what the alert service last said |
+| last_sent | when an alert was last sent |
+| fails | failed sends in a row |
+| pushed | when an alert was last sent |
+| shown | when the device last showed one |
+| receipts | whether the device reports alerts it shows |
+| retried | when a failed alert was retried |
+
+### rank_cache
+Saved leaderboards, rebuilt every 30 minutes.
+
+| Column | What it holds |
+|---|---|
+| grp | class or department |
+| sem | semester |
+| at | when |
+| json | sealed (encrypted): the board |
+
+### standings
+Numbers used to rank you, under your random id.
+
+| Column | What it holds |
+|---|---|
+| user_id | your account id |
+| sem | semester |
+| code | course code, or SGPA / CGPA |
+| fi | the number ranked (Final ISA, SGPA or CGPA) |
+| official | whether PESU posted it |
+| n_courses | how many courses that semester |
+| sec | PESU's id for your section that semester |
+| cyc | P or C cycle in the first year |
+| ex | the exact Final ISA before rounding, to settle ties |
+
+### tag_reports
+Reports about a Top 10 tag.
+
+| Column | What it holds |
+|---|---|
+| key | the reported tag |
+| by | the account id of who reported it |
+| at | when |
+
+### user_data
+Your PESU data.
+
+| Column | What it holds |
+|---|---|
+| user_id | your account id |
+| json | sealed (encrypted): your marks, results, attendance and updates |
+| updated | when it last changed |
+
+### users
+One row per account.
+
+| Column | What it holds |
+|---|---|
+| id | a random account id, never the SRN |
+| srn | not the SRN: a keyed fingerprint of it (crypto.js srnFingerprint), so sign-in can find the account |
+| name | sealed (encrypted): your name from PESU |
+| branch | your branch, from PESU |
+| section | your section, from PESU |
+| created | when the account was made |
+| last_seen | when you last opened Predctr |
+| session_enc | sealed (encrypted): your PESU sign-in (access and refresh tokens, not your password) |
+| session_exp | when that sign-in runs out |
+| pw_enc | sealed (encrypted): your PESU password and SRN, only if you turned on class charts; empty otherwise |
+| share | whether your finished results add to the anonymous pool used for predictions |
+| status | is your PESU sign-in working |
+| last_check | when Predctr last read PESU for you |
+| last_change | when your marks last changed |
+| last_error | the last problem reading PESU, if any |
+| next_check | when to read PESU for you next |
+| reminded | whether you were reminded that your sign-in is ending |
+| chart_keys | sealed (encrypted): your ISA scores, used to fetch class charts |
+| contributed | which of your results were already added to that pool (course tags, no marks) |
+| chart_last | when class charts were last fetched with your saved password |
+| tour_seen | whether you finished the tour |
+| grp | PESU's id for your class |
+| sec | PESU's id for your section |
+| sem_no | your semester |
+| watch | how often your marks are checked |
+| covered | how often your marks are checked |
+| watch_fails | how often your marks are checked |
+| sync_lock | stops two checks running at once |
+| test_ping | when you last sent yourself a test alert |
+| rank_at | when your ranks were last worked out |
+| rank_sig | what your ranks were last worked out from |
+| email | sealed (encrypted): your email, only if you turned on email updates |
+| email_at | when that email was confirmed |
+| email_nonce | a one-time code while Google confirms your email |
+| email_nonce_at | when that code was made |
+| nick | sealed (encrypted): your name on Predctr |
+| lb_mode | how you show on the Top 10: tag, real name or hidden |
+| lb_name | your Top 10 tag (a public nickname) |
+| lb_first | sealed (encrypted): the first name you show on the Top 10 |
+| lb_key | your tag, simplified, so no two are alike |
+| lb_marks | whether your marks show next to a hidden name |
+| lb_name_at | when you last changed your tag |
+| lb_custom | whether you typed your own tag |
+| lb_ok | whether a reported tag was checked and allowed |
+| lb_reports | how many students reported your tag |
+| lb_reset | whether your tag was reset |
+| lb_dept | your department, for unique tags |
+| campus | 1 or 2: RR or EC, for campus leaderboards |
+| sealed | 1 once this row is encrypted |
+
+### wrapped_views
+When you watched Sem Wrapped.
+
+| Column | What it holds |
+|---|---|
+| user_id | your account id |
+| sem | semester |
+| first | first view |
+| last | last view |
+| plays | how many times |
+| done | whether you watched to the end |
+| skips | how many scenes you skipped |
+| skip_at | where you skipped |
+
+## Tables with nothing about any one student
+
+| Table | What it holds |
+|---|---|
+| admin_days | Daily totals for the owner's dashboard: how many students, active, new. |
+| calib | Old prediction data: a Final ISA and the grade it led to, with no student attached. |
+| charts | PESU's own class charts (how many students scored what), shared by everyone in a class. |
+| drops | New-marks notices for a whole section, with no student attached. |
+| meta | Settings (the college calendar, ESA dates, the prediction model) and one sealed copy of the owner's dashboard counts. |
+| payments | Tips the owner records by hand: amount, date and a sealed note. |
+| pool | Anonymous counts for predictions: how many students with a Final ISA got each grade. No ids, no times. |
+| sec_seen | Which marks a section has already seen, with no student attached. |
+| sqlite_sequence | Kept by the database itself. |
+
+**Delete my account** (You → Delete my account) removes your rows from every table in the first list. What stays is in
+the second list: anonymous counts that can't be traced back to you.
