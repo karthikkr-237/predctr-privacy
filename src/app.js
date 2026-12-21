@@ -1,7 +1,7 @@
-// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 274ee3f).
+// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 9d37717).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
-// ─── session · lines 22–34 of src/app.js ───
+// ─── session ───
 // Your sign-in on this device: a random token in an HttpOnly cookie; only its SHA-256 is stored
 const cookieOf = (req) => {
   const c = req.headers.get("Cookie") || "", m = /(?:^|;\s*)__Host-predctr=([^;]+)/.exec(c) || /(?:^|;\s*)predctr=([^;]+)/.exec(c);
@@ -17,7 +17,7 @@ async function currentUser(env, req, now) {
   return row || null;
 }
 
-// ─── delete-boards · lines 122–139 of src/app.js ───
+// ─── delete-boards ───
 // Delete my account, continued: the student leaves every saved leaderboard at once
 // Writes one student's Top 10 look into their department's cached boards (one row read and written per cached
 // semester), so a change shows at once without gathering the whole department again.
@@ -38,7 +38,7 @@ async function dropFromBoards(env, u) {
   if (writes.length) await env.DB.batch(writes);
 }
 
-// ─── login · lines 175–185 of src/app.js ───
+// ─── login ───
 // The sign-in request: SRN and password go straight to signIn (src/users.js)
   if (path === "/api/login" && method === "POST") {
     const b = await body(req);
@@ -52,7 +52,7 @@ async function dropFromBoards(env, u) {
     }
   }
 
-// ─── unlock · lines 299–318 of src/app.js ───
+// ─── unlock ───
 // Class charts: turning it on saves the password sealed; turning it off deletes it
   if (path === "/api/unlock" && method === "POST") {
     const b = await body(req), srn = String(b.srn || "").trim().toUpperCase();
@@ -75,7 +75,7 @@ async function dropFromBoards(env, u) {
     return json({ ok: true, unlocked: false });
   }
 
-// ─── delete · lines 568–579 of src/app.js ───
+// ─── delete ───
 // Sign out, and Delete my account: every row about the student, in every table
   if (path === "/api/logout" && method === "POST") {
     await env.DB.prepare("DELETE FROM app_sessions WHERE token_hash = ?").bind(await sha256(cookieOf(req))).run();

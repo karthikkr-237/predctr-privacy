@@ -1,7 +1,7 @@
-// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 274ee3f).
+// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 9d37717).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
-// ─── signin · lines 63–128 of src/users.js ───
+// ─── signin ───
 // Sign-in: the password goes to PESU Academy once and is not saved; wrong-password limits
 /* ---------- sign-in ---------- */
 // Wrong-password limits (rows in login_attempts): 5 per SRN, and IP_MAX per network (stops one person trying a
@@ -70,7 +70,7 @@ export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch,
 }
 
 
-// ─── charts-password · lines 367–404 of src/users.js ───
+// ─── charts-password ───
 // The only use of a saved password: students who turned on class charts, at most once every 12 hours
 /* ---------- class charts (and website-only marks) via students who unlocked them ---------- */
 // One student per run, and each stored password is used at most once every 12 hours.

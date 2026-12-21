@@ -12,7 +12,7 @@ Those are left out on purpose.
 ## My promise
 
 This is the exact code that runs on predctr.app for everything listed below. Not a cleaned-up version or a sample:
-it's copied word for word from Predctr's own code, at commit `274ee3f`.
+it's copied word for word from Predctr's own code. These parts last changed at commit `9d37717`.
 
 It stays that way. Whenever any of these parts change, this repo is updated first, and only then does the change go
 live. Predctr's own deploy refuses to go ahead until it is.
