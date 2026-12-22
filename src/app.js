@@ -1,4 +1,4 @@
-// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 50fafe9).
+// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 21a6a03).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── session ───
@@ -75,6 +75,40 @@ async function dropFromBoards(env, u) {
     return json({ ok: true, unlocked: false });
   }
 
+// ─── study-password ───
+// Study: the class-charts password if it was unlocked, else the one typed now, used once and never stored
+  if (path.startsWith("/api/mat/") && method === "POST") {
+    if (!(await matAllowed(env, u))) return fail("premium", "Study isn't open to you yet.", 403);
+    if (await matSlowed(env, u)) return fail("slow", "Going a bit fast for PESU. Wait a minute and carry on.", 429);
+    const b = await body(req);
+    const pesuFail = (e) => e && e.code === "expired" ? fail("mat_expired", e.message, 409) : e && e.code === "input" ? fail("input", e.message, 400) : fail("pesu", "Couldn't reach PESU Academy. Try again.", 502);
+    try {
+      if (path === "/api/mat/start") {
+        // The class-charts password if they unlocked it; else the one typed now, checked like sign-in and never stored.
+        let cred = await openPassword(env, u).catch(() => null);
+        if (!cred || !cred.srn) {
+          const srn = String(b.srn || "").trim().toUpperCase();
+          if (!b.password || String(b.password).length > 200) return fail("need_password", "Enter your PESU password to open your course files.", 400);
+          if (!/^PES[0-9A-Z]{6,16}$/.test(srn) || (await srnKey(env, srn)) !== u.srn && srn !== u.srn) return fail("srn", "Enter the SRN you signed in with.", 400);
+          if (await tooManyFails(env, u.srn, 5, now)) return fail("rate", "Too many tries. Wait 15 minutes and try again.", 429);
+          cred = { srn, pw: String(b.password) };
+        }
+        try { return json(await startMaterials(env, u, cred, now)); }
+        catch (e) {
+          if (e.code !== "auth") throw e;
+          if (b.password) await noteFail(env, u.srn, now);
+          return fail(b.password ? "auth" : "need_password", b.password ? "PESU Academy didn't accept that password." : "Your saved PESU password stopped working. Enter it again.", b.password ? 401 : 400);
+        }
+      }
+
+// ─── study-download ───
+// Study: a file is handed to the student who asked and kept nowhere
+      if (path === "/api/mat/file") {
+        let f = await fileOf(env, u, b.key, b.ref, now);
+        if (b.pdf === true) f = await asPdf(env, f); // slides: PowerPoint decks become PDFs on the way
+        return new Response(f.body, { headers: { "Content-Type": f.type, ...(f.size ? { "Content-Length": String(f.size) } : {}), ...(f.made ? { "X-Made-From": f.made } : {}), "Cache-Control": "no-store", ...SECURE } });
+      }
+
 // ─── delete ───
 // Sign out, and Delete my account: every row about the student, in every table
   if (path === "/api/logout" && method === "POST") {
@@ -85,6 +119,6 @@ async function dropFromBoards(env, u) {
     // Off the boards at once: their entry leaves every saved board, their standings and their tag reports go too.
     await dropFromBoards(env, u);
     // One batch: D1 runs it as a single transaction, so either every row goes or none does.
-    await env.DB.batch(["DELETE FROM standings WHERE user_id = ?", "DELETE FROM tag_reports WHERE by = ?", "DELETE FROM push_subs WHERE user_id = ?", "DELETE FROM alert_queue WHERE user_id = ?","DELETE FROM app_sessions WHERE user_id = ?", "DELETE FROM user_data WHERE user_id = ?", "DELETE FROM feedback WHERE user_id = ?", "DELETE FROM wrapped_views WHERE user_id = ?", "DELETE FROM badges WHERE user_id = ?", "DELETE FROM login_attempts WHERE srn = (SELECT srn FROM users WHERE id = ?)", "DELETE FROM users WHERE id = ?"].map((sql) => env.DB.prepare(sql).bind(u.id)));
+    await env.DB.batch(["DELETE FROM standings WHERE user_id = ?", "UPDATE meta SET v = json_set(v, '$.ids', json((SELECT json_group_array(value) FROM json_each(meta.v, '$.ids') WHERE value != ?))) WHERE k = 'mat' AND json_valid(v) AND json_type(v, '$.ids') = 'array'", "DELETE FROM tag_reports WHERE by = ?", "DELETE FROM push_subs WHERE user_id = ?", "DELETE FROM alert_queue WHERE user_id = ?","DELETE FROM app_sessions WHERE user_id = ?", "DELETE FROM user_data WHERE user_id = ?", "DELETE FROM feedback WHERE user_id = ?", "DELETE FROM wrapped_views WHERE user_id = ?", "DELETE FROM badges WHERE user_id = ?", "DELETE FROM login_attempts WHERE srn = (SELECT srn FROM users WHERE id = ?)", "DELETE FROM users WHERE id = ?"].map((sql) => env.DB.prepare(sql).bind(u.id)));
     return withCookie(json({ ok: true, deleted: true }), "", 0);
   }

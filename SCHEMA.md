@@ -58,6 +58,14 @@ Wrong-password counts, to stop guessing.
 | fails | wrong tries in the window |
 | window_start | when the 15-minute window began |
 
+### meta
+Settings: the college calendar, ESA dates, the prediction model, one sealed copy of the owner's dashboard counts, and which accounts have Study turned on.
+
+| Column | What it holds |
+|---|---|
+| k | the setting's name |
+| v | its value. For Study: the random ids of the accounts that have it, with no name or SRN |
+
 ### push_subs
 Devices that get your alerts.
 
@@ -195,11 +203,11 @@ When you watched Sem Wrapped.
 | calib | Old prediction data: a Final ISA and the grade it led to, with no student attached. |
 | charts | PESU's own class charts (how many students scored what), shared by everyone in a class. |
 | drops | New-marks notices for a whole section, with no student attached. |
-| meta | Settings (the college calendar, ESA dates, the prediction model) and one sealed copy of the owner's dashboard counts. |
 | payments | Tips the owner records by hand: amount, date and a sealed note. |
 | pool | Anonymous counts for predictions: how many students with a Final ISA got each grade. No ids, no times. |
 | sec_seen | Which marks a section has already seen, with no student attached. |
 | sqlite_sequence | Kept by the database itself. |
 
-**Delete my account** (You → Delete my account) removes your rows from every table in the first list. What stays is in
+**Delete my account** (You → Delete my account) removes your rows from every table in the first list, and your id from the
+Study list in `meta`. What stays is in
 the second list: anonymous counts that can't be traced back to you.
