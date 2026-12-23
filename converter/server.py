@@ -1,17 +1,19 @@
-# Parts of Predctr's converter/server.py, copied word for word by scripts/publish-privacy.mjs (commit 21a6a03).
+# Parts of Predctr's converter/server.py, copied word for word by scripts/publish-privacy.mjs (commit 7b1c183).
 # The rest of this file (the PDF settings and the web server around it) isn't published.
 
 # ─── converter-delete ───
 # Each file gets its own temporary folder, deleted before the answer is sent
 def convert(deck):
-    """The deck's PDF as bytes, or None if it can't be made."""
+    """The file's PDF as bytes, or None if it can't be made."""
+    kind = kind_of(deck)
+    if not kind:
+        return None
     with one_at_a_time, tempfile.TemporaryDirectory(prefix="deck-") as folder:
-        # The older .ppt format has its own mark; LibreOffice picks its reader by the name.
-        source = Path(folder, "deck.ppt" if deck.startswith(b"\xd0\xcf\x11\xe0") else "deck.pptx")
+        source = Path(folder, kind[0])  # LibreOffice picks its reader by the name
         pdf = Path(folder, "deck.pdf")
         source.write_bytes(deck)
         command = [*SOFFICE, f"-env:UserInstallation=file://{PROFILE}", "--headless", "--norestore", "--nolockcheck",
-                   "--convert-to", FILTER, "--outdir", folder, str(source)]
+                   "--convert-to", FILTER % kind[1], "--outdir", folder, str(source)]
         run = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         try:
             run.wait(TIMEOUT)

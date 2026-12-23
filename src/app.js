@@ -1,4 +1,4 @@
-// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 21a6a03).
+// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 7b1c183).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── session ───
@@ -105,7 +105,7 @@ async function dropFromBoards(env, u) {
 // Study: a file is handed to the student who asked and kept nowhere
       if (path === "/api/mat/file") {
         let f = await fileOf(env, u, b.key, b.ref, now);
-        if (b.pdf === true) f = await asPdf(env, f); // slides: PowerPoint decks become PDFs on the way
+        if (b.pdf === true) f = await asPdf(env, f); // PowerPoint and Word files become PDFs on the way
         return new Response(f.body, { headers: { "Content-Type": f.type, ...(f.size ? { "Content-Length": String(f.size) } : {}), ...(f.made ? { "X-Made-From": f.made } : {}), "Cache-Control": "no-store", ...SECURE } });
       }
 

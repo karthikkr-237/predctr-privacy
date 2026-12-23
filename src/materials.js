@@ -1,4 +1,4 @@
-// Parts of Predctr's src/materials.js, copied word for word by scripts/publish-privacy.mjs (commit 21a6a03).
+// Parts of Predctr's src/materials.js, copied word for word by scripts/publish-privacy.mjs (commit 7b1c183).
 // The rest of this file (how Study finds files on PESU's pages) isn't published.
 
 // ─── study-sealed ───
@@ -31,7 +31,7 @@ export async function startMaterials(env, u, cred, now) {
 }
 
 // ─── study-slides ───
-// PowerPoint slides go to Predctr's own converter with nothing else: no name, SRN, id or course
+// PowerPoint and Word files go to Predctr's own converter with nothing else: no name, SRN, id or course
 export async function asPdf(env, f) {
   if (!env.CONVERT || f.size > DECK_MAX) return f;
   const deck = await new Response(f.body).arrayBuffer(), same = { ...f, body: deck, size: deck.byteLength };

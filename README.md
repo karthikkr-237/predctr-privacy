@@ -12,7 +12,7 @@ Study finds your slides. Those are left out on purpose.
 ## My promise
 
 This is the exact code that runs on predctr.app for everything listed below. Not a cleaned-up version or a sample:
-it's copied word for word from Predctr's own code. These parts last changed at commit `21a6a03`.
+it's copied word for word from Predctr's own code. These parts last changed at commit `7b1c183`.
 
 It stays that way. Whenever any of these parts change, this repo is updated first, and only then does the change go
 live. Predctr's own deploy refuses to go ahead until it is.
@@ -32,7 +32,7 @@ predctr.app@gmail.com and I'll fix it and explain it publicly.
 | Study: a password you type signs you in to PESU once and is never saved. | [src/app.js](src/app.js#L80-L102), [src/materials.js](src/materials.js#L22-L31) |
 | Study: that sign-in stays in your browser, sealed so only Predctr's server can use it and only for you, and ends after 25 minutes without use. | [src/materials.js](src/materials.js#L6-L18) |
 | Study: your files go straight from PESU to your phone. Predctr keeps no file. | [src/app.js](src/app.js#L106-L110), [src/materials.js](src/materials.js#L50-L72) |
-| Study: PowerPoint slides are turned into PDF by Predctr's own converter. It isn't told whose they are, has no internet access, and deletes each one as soon as it's done. | [src/materials.js](src/materials.js#L35-L46), [converter/index.js](converter/index.js#L6-L19), [converter/server.py](converter/server.py#L6-L24), [converter/server.py](converter/server.py#L28-L29) |
+| Study: PowerPoint and Word files are turned into PDF by Predctr's own converter. It isn't told whose they are, has no internet access, and deletes each one as soon as it's done. | [src/materials.js](src/materials.js#L35-L46), [converter/index.js](converter/index.js#L6-L19), [converter/server.py](converter/server.py#L6-L26), [converter/server.py](converter/server.py#L30-L31) |
 | Predctr never changes anything on PESU Academy. Every request it makes either signs in or reads. | [src/mobile.js](src/mobile.js), [src/pesu.js](src/pesu.js) |
 | Your SRN isn't stored, only a keyed fingerprint of it. | [src/crypto.js](src/crypto.js#L64), [src/users.js](src/users.js#L6-L71) |
 | Your name, marks, attendance and PESU sign-in are stored sealed, and the key isn't in the database. | [src/vault.js](src/vault.js), [src/crypto.js](src/crypto.js#L23) |
@@ -44,7 +44,7 @@ predctr.app@gmail.com and I'll fix it and explain it publicly.
 
 - `src/crypto.js`, `src/vault.js`: encryption, and what may be stored readable. Whole files.
 - `src/mobile.js`, `src/pesu.js`: how Predctr talks to PESU Academy's app and website. Whole files.
-- `src/users.js`, `src/app.js`, `src/materials.js` (Study), `converter/` (PowerPoint to PDF): only the parts that touch your
+- `src/users.js`, `src/app.js`, `src/materials.js` (Study), `converter/` (PowerPoint and Word to PDF): only the parts that touch your
   password, your sign-in or your files.
 - `SCHEMA.md`: every table and column in the database.
 
