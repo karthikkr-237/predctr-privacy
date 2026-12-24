@@ -1,4 +1,4 @@
-// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 7b1c183).
+// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit d60941a).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── session ───
@@ -119,6 +119,6 @@ async function dropFromBoards(env, u) {
     // Off the boards at once: their entry leaves every saved board, their standings and their tag reports go too.
     await dropFromBoards(env, u);
     // One batch: D1 runs it as a single transaction, so either every row goes or none does.
-    await env.DB.batch(["DELETE FROM standings WHERE user_id = ?", "UPDATE meta SET v = json_set(v, '$.ids', json((SELECT json_group_array(value) FROM json_each(meta.v, '$.ids') WHERE value != ?))) WHERE k = 'mat' AND json_valid(v) AND json_type(v, '$.ids') = 'array'", "DELETE FROM tag_reports WHERE by = ?", "DELETE FROM push_subs WHERE user_id = ?", "DELETE FROM alert_queue WHERE user_id = ?","DELETE FROM app_sessions WHERE user_id = ?", "DELETE FROM user_data WHERE user_id = ?", "DELETE FROM feedback WHERE user_id = ?", "DELETE FROM wrapped_views WHERE user_id = ?", "DELETE FROM badges WHERE user_id = ?", "DELETE FROM login_attempts WHERE srn = (SELECT srn FROM users WHERE id = ?)", "DELETE FROM users WHERE id = ?"].map((sql) => env.DB.prepare(sql).bind(u.id)));
+    await env.DB.batch(["DELETE FROM standings WHERE user_id = ?", "UPDATE meta SET v = json_set(v, '$.ids', json((SELECT json_group_array(value) FROM json_each(meta.v, '$.ids') WHERE value != ?))) WHERE k = 'mat' AND json_valid(v) AND json_type(v, '$.ids') = 'array'", "DELETE FROM tag_reports WHERE by = ?", "DELETE FROM push_subs WHERE user_id = ?", "DELETE FROM alert_queue WHERE user_id = ?","DELETE FROM app_sessions WHERE user_id = ?", "DELETE FROM user_data WHERE user_id = ?", "DELETE FROM feedback WHERE user_id = ?", "DELETE FROM wrapped_views WHERE user_id = ?", "DELETE FROM badges WHERE user_id = ?", "DELETE FROM widgets WHERE user_id = ?", "DELETE FROM widget_codes WHERE user_id = ?", "DELETE FROM login_attempts WHERE srn = (SELECT srn FROM users WHERE id = ?)", "DELETE FROM users WHERE id = ?"].map((sql) => env.DB.prepare(sql).bind(u.id)));
     return withCookie(json({ ok: true, deleted: true }), "", 0);
   }

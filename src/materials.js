@@ -1,4 +1,4 @@
-// Parts of Predctr's src/materials.js, copied word for word by scripts/publish-privacy.mjs (commit 7b1c183).
+// Parts of Predctr's src/materials.js, copied word for word by scripts/publish-privacy.mjs (commit d60941a).
 // The rest of this file (how Study finds files on PESU's pages) isn't published.
 
 // ─── study-sealed ───

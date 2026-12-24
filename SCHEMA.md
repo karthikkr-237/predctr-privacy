@@ -180,6 +180,31 @@ One row per account.
 | lb_dept | your department, for unique tags |
 | campus | 1 or 2: RR or EC, for campus leaderboards |
 | sealed | 1 once this row is encrypted |
+| look | sealed (encrypted): the character you designed, if you did: its shape, eyes, colour, hat and sky |
+
+### widget_codes
+A one-time code while you link the widget.
+
+| Column | What it holds |
+|---|---|
+| user_id | your account id |
+| code_hash | a keyed fingerprint of the code (never the code itself) |
+| expires | when it stops working, 10 minutes after it's made |
+
+### widgets
+The attendance widget, if you linked a phone, and your next exams' seats if you have Premium.
+
+| Column | What it holds |
+|---|---|
+| user_id | your account id |
+| id | a random id for the linked phone |
+| pubkey | the public half of a key made on that phone (the private half never leaves it) |
+| linked | when it was linked |
+| last_t | the time on its newest request, so an old one can't be sent again |
+| links | how many phones you linked in the last 30 days |
+| links_from | when those 30 days began |
+| read_at | when your attendance was last read for the widget |
+| state | sealed (encrypted): your timetable, today's classes and your next exams' seats |
 
 ### wrapped_views
 When you watched Sem Wrapped.

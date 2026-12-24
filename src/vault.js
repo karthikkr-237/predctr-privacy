@@ -13,6 +13,7 @@
 // MASTER_KEY lives only in the Worker's secrets, never in the database.
 //
 // Rows written before this existed are plain; every reader below accepts both, and secureJob (cron) converts old rows.
+import { isLook } from "../web/board.js";
 import { seal, unseal, openField, srnFingerprint, isSrnFingerprint, isSealed, fingerprint } from "./crypto.js";
 import { presentItems } from "./seen.js";
 
@@ -26,7 +27,7 @@ export const campusDigit = (srn) => (/^PES[12]/i.test(String(srn || "")) ? Strin
 
 export const AAD = {
   name: (id) => `${id}:name`, first: (id) => `${id}:first`, nick: (id) => `${id}:nick`, email: (id) => `${id}:email`,
-  keys: (id) => `${id}:keys`, data: (id) => `${id}:data`, pw: (id) => `${id}:pw`, fb: (id) => `${id}:fb`, reply: (id) => `${id}:fbreply`,
+  keys: (id) => `${id}:keys`, data: (id) => `${id}:data`, pw: (id) => `${id}:pw`, look: (id) => `${id}:look`, fb: (id) => `${id}:fb`, reply: (id) => `${id}:fbreply`,
   board: (grp, sem) => `rc:${grp}|${sem}`, meta: (k) => `meta:${k}`,
 };
 
@@ -37,6 +38,8 @@ export async function identity(env, u) {
   ]);
   return { name, first, nick, email };
 }
+// The character a student designed (web/board.js lookOf), or null.
+export async function savedLook(env, u) { const v = u.look ? await open(env, u.look, AAD.look(u.id)) : null; return isLook(v) ? v : null; }
 export async function chartKeysOf(env, u) {
   const v = await open(env, u.chart_keys, AAD.keys(u.id));
   if (v == null) return [];

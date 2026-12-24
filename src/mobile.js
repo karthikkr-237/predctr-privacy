@@ -8,7 +8,7 @@
 export const MBASE = "https://www.pesuacademy.com/MAcademy";
 const HEADERS = { "User-Agent": "okhttp/3.12.1", "X-Client-Type": "MOBILE", "Accept": "application/json" };
 export const TOKEN_HEADER = "mobileAppAuthenticationToken";
-export const MENU = { semesters: "11100", courses: "11166", attendance: "11169", isa: "11171", results: "11162", profile: "11172" };
+export const MENU = { semesters: "11100", seats: "11100", courses: "11166", attendance: "11169", isa: "11171", results: "11162", profile: "11172" };
 
 export class MobileError extends Error { constructor(code, message, extra) { super(message); this.code = code; Object.assign(this, extra || {}); } }
 

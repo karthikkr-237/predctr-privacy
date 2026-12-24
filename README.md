@@ -12,7 +12,7 @@ Study finds your slides. Those are left out on purpose.
 ## My promise
 
 This is the exact code that runs on predctr.app for everything listed below. Not a cleaned-up version or a sample:
-it's copied word for word from Predctr's own code. These parts last changed at commit `7b1c183`.
+it's copied word for word from Predctr's own code. These parts last changed at commit `d60941a`.
 
 It stays that way. Whenever any of these parts change, this repo is updated first, and only then does the change go
 live. Predctr's own deploy refuses to go ahead until it is.
@@ -28,7 +28,7 @@ predctr.app@gmail.com and I'll fix it and explain it publicly.
 |---|---|
 | Your password is used to sign you in to PESU Academy, then forgotten. | [src/app.js](src/app.js#L43-L53), [src/users.js](src/users.js#L6-L71) |
 | A password is kept only if you turn on class charts. It's sealed, used at most once every 12 hours for charts and when you open Study, and deleted when you turn charts off or it stops working. | [src/app.js](src/app.js#L57-L76), [src/users.js](src/users.js#L75-L112) |
-| Predctr only reads your profile, semesters, courses, attendance, ISA marks and results. Your course files are read only when you use Study. | [src/mobile.js](src/mobile.js#L11), [src/pesu.js](src/pesu.js) |
+| Predctr only reads your profile, semesters, courses, attendance, ISA marks and results, if you link the widget, your timetable, and with Premium, your exam seats. Your course files are read only when you use Study. | [src/mobile.js](src/mobile.js#L11), [src/pesu.js](src/pesu.js) |
 | Study: a password you type signs you in to PESU once and is never saved. | [src/app.js](src/app.js#L80-L102), [src/materials.js](src/materials.js#L22-L31) |
 | Study: that sign-in stays in your browser, sealed so only Predctr's server can use it and only for you, and ends after 25 minutes without use. | [src/materials.js](src/materials.js#L6-L18) |
 | Study: your files go straight from PESU to your phone. Predctr keeps no file. | [src/app.js](src/app.js#L106-L110), [src/materials.js](src/materials.js#L50-L72) |
