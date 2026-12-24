@@ -1,4 +1,4 @@
-// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit d60941a).
+// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 225843c).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── session ───
@@ -93,7 +93,7 @@ async function dropFromBoards(env, u) {
           if (await tooManyFails(env, u.srn, 5, now)) return fail("rate", "Too many tries. Wait 15 minutes and try again.", 429);
           cred = { srn, pw: String(b.password) };
         }
-        try { return json(await startMaterials(env, u, cred, now)); }
+        try { const r = await startMaterials(env, u, cred, now); await noteAsked(env, "study", r.requests, now); return json(r); }
         catch (e) {
           if (e.code !== "auth") throw e;
           if (b.password) await noteFail(env, u.srn, now);

@@ -59,6 +59,7 @@ export class PesuMobile {
   async refresh() {
     if (!this.refreshToken) throw new MobileError("expired", "No refresh token saved.");
     const r = await this._post("mobile/mobilelogin/refresh", { auth: false, json: { refreshToken: this.refreshToken } });
+    if (r.status === 429) throw slowDown(r.status);
     const b = r.json || {};
     if (r.status !== 200 || typeof b.accessToken !== "string" || !b.accessToken) {
       // Only a clear answer is a refusal. Server errors, rate limits and web pages say nothing about the sign-in.
@@ -79,9 +80,12 @@ export class PesuMobile {
   async dispatch(action, mode, params = {}) {
     await this.ensureFresh();
     let r = await this._post("mobile/dispatcher", { form: { action, mode, ...params, randomNum: Math.random() } });
+    if (r.status === 429) throw slowDown(r.status);
     if (r.status === 401 || r.status === 403 || (r.json && r.json.mobileAppTokenError === "ERROR")) {
       await this.refresh(); // one retry with a fresh access token
       r = await this._post("mobile/dispatcher", { form: { action, mode, ...params, randomNum: Math.random() } });
+      // A web page saying no to a sign-in that was just renewed is PESU turning everyone away, not this sign-in ending.
+      if (r.status === 429 || (r.status === 403 && /^\s*</.test(r.text))) throw slowDown(r.status);
       if (r.status === 401 || r.status === 403) throw new MobileError("expired", "PESU Academy ended the session.", { status: r.status });
     }
     if (r.status >= 500) throw new MobileError("down", `PESU Academy returned ${r.status}.`);
@@ -89,7 +93,8 @@ export class PesuMobile {
       const t = r.text.trim();
       if (!t) return null;
       if (/<title>\s*error\s*<\/title>/i.test(t)) throw new MobileError("unsupported", "PESU Academy has no data for that request.");
-      if (/^</.test(t)) throw new MobileError("expired", "PESU Academy sent a sign-in page.", { status: r.status });
+      if (/^</.test(t) && /j_username|j_password|log\s*in|sign\s*in/i.test(t)) throw new MobileError("expired", "PESU Academy sent a sign-in page.", { status: r.status });
+      if (/^</.test(t) || r.status >= 400) throw new MobileError("down", "PESU Academy sent a page instead of an answer.", { status: r.status });
       return t;
     }
     const o = r.json;
@@ -99,6 +104,9 @@ export class PesuMobile {
     return o;
   }
 }
+
+// PESU asking for fewer requests, or turning everyone away. Never a reason to end anyone's sign-in: the checker backs off (runCron).
+const slowDown = (status) => new MobileError("down", `PESU Academy asked us to slow down (${status}).`, { status, pushback: true });
 
 // PESU nests JSON inside strings in places; unwrap up to two levels.
 export function tryJson(t) {

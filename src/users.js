@@ -1,4 +1,4 @@
-// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit d60941a).
+// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 225843c).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── signin ───
@@ -47,23 +47,26 @@ export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch,
   }
   const branch = String(prof.branch || "").replace(/^Branch:/, "") || null;
   // Not open to them yet: nothing is saved (no account, no marks). Their current semester is the newest in PESU's list.
+  let listed = null; // PESU's semester list, asked for once
   if (!isOwnerId(env, existing?.id)) {
     let semNo = null;
-    try { semNo = semOf(rowsOf(await m.dispatch(18, 1, { menuId: MENU.semesters })).filter((s) => s.batchClassId != null).sort((a, b) => (b.batchClassOrder || 0) - (a.batchClassOrder || 0))[0]?.className); }
+    try { listed = await m.dispatch(18, 1, { menuId: MENU.semesters }); semNo = semOf(rowsOf(listed).filter((s) => s.batchClassId != null).sort((a, b) => (b.batchClassOrder || 0) - (a.batchClassOrder || 0))[0]?.className); }
     catch (e) { /* unknown: decided at their first check */ }
     if (!eligible(branch, semNo)) throw new AppError("closed", NOT_YET, 403);
   }
   const id = existing ? existing.id : randomToken(12);
   const sess = m.session();
   const sessionExp = jwtExpiry(sess.refreshToken) || now + 30 * DAY;
-  await run(env, `INSERT INTO users (id, srn, campus, name, branch, section, created, last_seen, session_enc, session_exp, share, status, next_check, reminded, sealed)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', 0, 0, 1)
+  // Held (sync_lock) while their first check runs right here, so the background checker doesn't read them a second time.
+  await run(env, `INSERT INTO users (id, srn, campus, name, branch, section, created, last_seen, session_enc, session_exp, share, status, next_check, reminded, sealed, sync_lock)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', 0, 0, 1, ?)
     ON CONFLICT(srn) DO UPDATE SET campus = excluded.campus, name = excluded.name, branch = excluded.branch, section = excluded.section, last_seen = excluded.last_seen,
-      session_enc = excluded.session_enc, session_exp = excluded.session_exp, share = excluded.share, status = 'ok', reminded = 0, last_error = NULL`,
-    id, fp, campusDigit(srn), await lock(env, prof.name || null, AAD.name(id)), branch, prof.sectionName || null, now, now, await seal(env.MASTER_KEY, sess, id), sessionExp, share ? 1 : 0);
+      session_enc = excluded.session_enc, session_exp = excluded.session_exp, share = excluded.share, status = 'ok', reminded = 0, last_error = NULL, sync_lock = excluded.sync_lock`,
+    id, fp, campusDigit(srn), await lock(env, prof.name || null, AAD.name(id)), branch, prof.sectionName || null, now, now, await seal(env.MASTER_KEY, sess, id), sessionExp, share ? 1 : 0, now + 2 * MIN);
 
   const user = await one(env, "SELECT * FROM users WHERE id = ?", id);
-  const sync = await syncUser(env, user, { fetchImpl, now, mobile: m, full: true });
+  const sync = await syncUser(env, user, { fetchImpl, now, mobile: m, full: true, listed });
+  await noteAsked(env, "signin", m.requests, now);
   const token = randomToken();
   await run(env, "INSERT INTO app_sessions (token_hash, user_id, created, expires) VALUES (?, ?, ?, ?)", await sha256(token), id, now, now + 90 * DAY);
   return { token, userId: id, sync, srn };
@@ -81,9 +84,10 @@ export async function chartJob(env, { fetchImpl = globalThis.fetch, now = Date.n
   const keys = await chartKeysOf(env, u);
   const data = await loadData(env, u.id);
   const running = (data?.sems || []).some((s) => !s.final);
-  const have = new Map((await all(env, "SELECT key, fetched FROM charts WHERE key IN (SELECT value FROM json_each(?))", JSON.stringify(keys.map((k) => k.key)))).map((r) => [r.key, r.fetched]));
-  const mine = keys.filter((k) => !have.has(k.key) || (!k.final && now - have.get(k.key) > 11 * 3600e3)).sort((a, b) => have.has(a.key) - have.has(b.key));
-  if (!mine.length && !running) return { fetched: 0 };
+  const have = new Map((await all(env, "SELECT key, fetched, json FROM charts WHERE key IN (SELECT value FROM json_each(?))", JSON.stringify(keys.map((k) => k.key)))).map((r) => [r.key, r]));
+  const mine = keys.filter((k) => !have.has(k.key) || (!k.final && now - have.get(k.key).fetched > 11 * 3600e3)).sort((a, b) => have.has(a.key) - have.has(b.key));
+  // A classmate's visit read the same charts, and this student's own page was read today: nothing to sign in for.
+  if (!mine.length && (!running || now - Math.max(0, ...Object.values(data?.web || {}).map((w) => w.at || 0)) < 20 * 3600e3)) return { fetched: 0 };
   const web = new PesuWeb({ fetchImpl });
   try {
     const cred = await openPassword(env, u);
@@ -91,13 +95,21 @@ export async function chartJob(env, { fetchImpl = globalThis.fetch, now = Date.n
     await web.login(cred.srn, cred.pw);
   }
   catch (e) {
-    if (e.code === "auth") { // password changed: delete it and tell them
+    // Refused twice, on visits half a day apart: the password changed, so it's deleted and they're told. Once can be PESU
+    // having a bad moment (it shows its sign-in page then too).
+    if (e.code === "auth") {
       const d = (await loadData(env, u.id)) || { sems: [], news: [] };
-      d.news = [{ sem: null, text: "Class charts unlock stopped because your PESU password changed. Unlock again in You.", at: now, kind: "reminder" }, ...(d.news || [])];
-      await env.DB.batch([env.DB.prepare("UPDATE users SET pw_enc = NULL WHERE id = ?").bind(u.id), await putData(env, u.id, d, now)]);
+      if (!d.pwFail) { d.pwFail = now; await (await putData(env, u.id, d, now)).run(); }
+      else {
+        delete d.pwFail;
+        d.news = [{ sem: null, text: "Class charts unlock stopped because your PESU password changed. Unlock again in You.", at: now, kind: "reminder" }, ...(d.news || [])];
+        await env.DB.batch([env.DB.prepare("UPDATE users SET pw_enc = NULL WHERE id = ?").bind(u.id), await putData(env, u.id, d, now)]);
+      }
     }
+    await noteAsked(env, "charts", web.requests, now);
     return { fetched: 0, error: e.code };
   }
+  if (data?.pwFail) { const d = await loadData(env, u.id); if (d) { delete d.pwFail; await (await putData(env, u.id, d, now)).run(); } }
   let marks;
   if (running) { try { marks = await webMarks(env, web, u.id, now); } catch (e) { marks = { error: e.code || "error" }; } }
   const got = [];
@@ -107,6 +119,8 @@ export async function chartJob(env, { fetchImpl = globalThis.fetch, now = Date.n
     catch (e) { error = e.code || "error"; break; } // keep what we have
   }
   if (got.length) await run(env, "INSERT INTO charts (key, json, students, fetched) SELECT json_extract(value,'$.key'), json_extract(value,'$.json'), json_extract(value,'$.students'), ? FROM json_each(?) WHERE 1 ON CONFLICT(key) DO UPDATE SET json = excluded.json, students = excluded.students, fetched = excluded.fetched", now, JSON.stringify(got));
-  return { fetched: got.length, error, marks };
+  const moved = await chartsMoved(env, have, got, mine);
+  await noteAsked(env, "charts", web.requests, now);
+  return { fetched: got.length, error, marks, moved };
 }
 
