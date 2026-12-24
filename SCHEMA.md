@@ -49,6 +49,18 @@ Reports you send from You → Report.
 | reply | sealed (encrypted): the answer |
 | replied | when it was answered |
 
+### gifts
+A thank-you from the owner to someone who supported Predctr: Premium free or at half price.
+
+| Column | What it holds |
+|---|---|
+| user_id | your account id |
+| pct | free or half price |
+| note | what the owner typed to find you, sealed |
+| made | when it was given |
+| seen | when you first saw it |
+| used | when you took it |
+
 ### login_attempts
 Wrong-password counts, to stop guessing.
 

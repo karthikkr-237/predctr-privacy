@@ -6,7 +6,7 @@
 //  - Sealed with MASTER_KEY (AES-256-GCM, "v1.…"), each bound to its owner and field so it can't be moved to another row:
 //    users.name, nick, email, lb_first (the first name a student shows on the Top 10), chart_keys (their ISA scores),
 //    pw_enc (the password and SRN of students who unlocked class charts), session_enc; user_data.json (marks,
-//    attendance, news); feedback.text and reply; rank_cache.json (department boards); meta admin_cache.
+//    attendance, news); feedback.text and reply; gifts.note; rank_cache.json (department boards); meta admin_cache.
 //  - Left readable because SQL has to sort or match on them, and they name nobody without the above: random account
 //    ids, branch, semester, section, PESU's class and section ids, Top 10 tags (public pseudonyms), and standings
 //    (per-course numbers under the random id, for ranking).
@@ -27,7 +27,7 @@ export const campusDigit = (srn) => (/^PES[12]/i.test(String(srn || "")) ? Strin
 
 export const AAD = {
   name: (id) => `${id}:name`, first: (id) => `${id}:first`, nick: (id) => `${id}:nick`, email: (id) => `${id}:email`,
-  keys: (id) => `${id}:keys`, data: (id) => `${id}:data`, pw: (id) => `${id}:pw`, look: (id) => `${id}:look`, fb: (id) => `${id}:fb`, reply: (id) => `${id}:fbreply`,
+  keys: (id) => `${id}:keys`, data: (id) => `${id}:data`, pw: (id) => `${id}:pw`, look: (id) => `${id}:look`, fb: (id) => `${id}:fb`, reply: (id) => `${id}:fbreply`, gift: (id) => `${id}:gift`,
   board: (grp, sem) => `rc:${grp}|${sem}`, meta: (k) => `meta:${k}`,
 };
 
