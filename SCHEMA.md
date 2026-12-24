@@ -181,6 +181,7 @@ One row per account.
 | campus | 1 or 2: RR or EC, for campus leaderboards |
 | sealed | 1 once this row is encrypted |
 | look | sealed (encrypted): the character you designed, if you did: its shape, eyes, colour, hat and sky |
+| early | which invite link you came in with, if your year isn't open yet |
 
 ### widget_codes
 A one-time code while you link the widget.
@@ -228,6 +229,7 @@ When you watched Sem Wrapped.
 | calib | Old prediction data: a Final ISA and the grade it led to, with no student attached. |
 | charts | PESU's own class charts (how many students scored what), shared by everyone in a class. |
 | drops | New-marks notices for a whole section, with no student attached. |
+| invites | Invite links the owner makes so a few students of other years can try Predctr early: the link's code and name, how many can use it and how many have, and when it ends. Not who used it. |
 | payments | Tips the owner records by hand: amount, date and a sealed note. |
 | pool | Anonymous counts for predictions: how many students with a Final ISA got each grade. No ids, no times. |
 | sec_seen | Which marks a section has already seen, with no student attached. |

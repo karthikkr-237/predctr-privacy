@@ -1,4 +1,4 @@
-# Parts of Predctr's converter/server.py, copied word for word by scripts/publish-privacy.mjs (commit 225843c).
+# Parts of Predctr's converter/server.py, copied word for word by scripts/publish-privacy.mjs (commit 66eb8d3).
 # The rest of this file (the PDF settings and the web server around it) isn't published.
 
 # ─── converter-delete ───

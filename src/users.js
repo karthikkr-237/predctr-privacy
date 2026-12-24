@@ -1,4 +1,4 @@
-// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 225843c).
+// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 66eb8d3).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── signin ───
@@ -19,7 +19,7 @@ export async function noteFail(env, key, now) {
   await run(env, "INSERT INTO login_attempts (srn, fails, window_start) VALUES (?, 1, ?) ON CONFLICT(srn) DO UPDATE SET fails = CASE WHEN window_start <= ? THEN 1 ELSE fails + 1 END, window_start = CASE WHEN window_start <= ? THEN ? ELSE window_start END", key, now, cut, cut, now);
 }
 
-export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch, now = Date.now(), share = true, ip = null } = {}) {
+export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch, now = Date.now(), share = true, ip = null, invite = null } = {}) {
   srn = String(srn || "").trim().toUpperCase();
   if (!/^PES[0-9A-Z]{6,16}$/.test(srn) || !password || String(password).length > 200) throw new AppError("input", "Enter your SRN and password.");
   // The SRN is used as typed only to sign in to PESU; the database knows the account by its fingerprint.
@@ -47,22 +47,25 @@ export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch,
   }
   const branch = String(prof.branch || "").replace(/^Branch:/, "") || null;
   // Not open to them yet: nothing is saved (no account, no marks). Their current semester is the newest in PESU's list.
-  let listed = null; // PESU's semester list, asked for once
-  if (!isOwnerId(env, existing?.id)) {
+  // An invite link lets them in anyway; it takes one of the link's places, and only when it's needed.
+  let listed = null, came = null; // PESU's semester list, asked for once
+  if (!isOwnerId(env, existing?.id) && !existing?.early) {
     let semNo = null;
     try { listed = await m.dispatch(18, 1, { menuId: MENU.semesters }); semNo = semOf(rowsOf(listed).filter((s) => s.batchClassId != null).sort((a, b) => (b.batchClassOrder || 0) - (a.batchClassOrder || 0))[0]?.className); }
     catch (e) { /* unknown: decided at their first check */ }
-    if (!eligible(branch, semNo)) throw new AppError("closed", NOT_YET, 403);
+    const open = eligible(branch, semNo);
+    if (invite && (!open || semNo == null)) came = await claimInvite(env, invite, now);
+    if (!open && !came) throw new AppError("closed", invite ? INVITE_OVER : NOT_YET, 403);
   }
   const id = existing ? existing.id : randomToken(12);
   const sess = m.session();
   const sessionExp = jwtExpiry(sess.refreshToken) || now + 30 * DAY;
   // Held (sync_lock) while their first check runs right here, so the background checker doesn't read them a second time.
-  await run(env, `INSERT INTO users (id, srn, campus, name, branch, section, created, last_seen, session_enc, session_exp, share, status, next_check, reminded, sealed, sync_lock)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', 0, 0, 1, ?)
+  await run(env, `INSERT INTO users (id, srn, campus, name, branch, section, created, last_seen, session_enc, session_exp, share, status, next_check, reminded, sealed, sync_lock, early)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', 0, 0, 1, ?, ?)
     ON CONFLICT(srn) DO UPDATE SET campus = excluded.campus, name = excluded.name, branch = excluded.branch, section = excluded.section, last_seen = excluded.last_seen,
-      session_enc = excluded.session_enc, session_exp = excluded.session_exp, share = excluded.share, status = 'ok', reminded = 0, last_error = NULL, sync_lock = excluded.sync_lock`,
-    id, fp, campusDigit(srn), await lock(env, prof.name || null, AAD.name(id)), branch, prof.sectionName || null, now, now, await seal(env.MASTER_KEY, sess, id), sessionExp, share ? 1 : 0, now + 2 * MIN);
+      session_enc = excluded.session_enc, session_exp = excluded.session_exp, share = excluded.share, status = 'ok', reminded = 0, last_error = NULL, sync_lock = excluded.sync_lock, early = COALESCE(excluded.early, users.early)`,
+    id, fp, campusDigit(srn), await lock(env, prof.name || null, AAD.name(id)), branch, prof.sectionName || null, now, now, await seal(env.MASTER_KEY, sess, id), sessionExp, share ? 1 : 0, now + 2 * MIN, came);
 
   const user = await one(env, "SELECT * FROM users WHERE id = ?", id);
   const sync = await syncUser(env, user, { fetchImpl, now, mobile: m, full: true, listed });

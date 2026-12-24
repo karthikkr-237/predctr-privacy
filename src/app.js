@@ -1,4 +1,4 @@
-// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 225843c).
+// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 66eb8d3).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── session ───
@@ -43,7 +43,7 @@ async function dropFromBoards(env, u) {
   if (path === "/api/login" && method === "POST") {
     const b = await body(req);
     try {
-      const r = await signIn(env, b.srn, b.password, { now, share: b.share !== false, ip: req.headers.get("CF-Connecting-IP") });
+      const r = await signIn(env, b.srn, b.password, { now, share: b.share !== false, invite: typeof b.invite === "string" ? b.invite.slice(0, 40) : null, ip: req.headers.get("CF-Connecting-IP") });
       const u = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(r.userId).first();
       return withCookie(json(await me(env, u, Date.now(), { srn: r.srn })), r.token, 90 * 86400);
     } catch (e) {
