@@ -228,13 +228,14 @@ The attendance widget, if you linked a phone, and your next exams' seats if you 
 |---|---|
 | user_id | your account id |
 | id | a random id for the linked phone |
-| pubkey | the public half of a key made on that phone (the private half never leaves it) |
+| pubkey | the public half of a key made on that phone (the private half never leaves it); for an iPhone, the hash of a random key kept in its Keychain |
 | linked | when it was linked |
 | last_t | the time on its newest request, so an old one can't be sent again |
 | links | how many phones you linked in the last 30 days |
 | links_from | when those 30 days began |
 | read_at | when your attendance was last read for the widget |
 | state | sealed (encrypted): your timetable, today's classes and your next exams' seats |
+| seals | iPhone only: hashes of the one-time passes its next request may carry, so a copied script stops working |
 
 ### wrapped_views
 When you watched Sem Wrapped.
