@@ -37,6 +37,23 @@ Top 10 share cards you made.
 | what | Final ISA, SGPA or CGPA |
 | at | when |
 
+### class_watch
+Today's classes of students with a linked widget, to know when to look for attendance. It says whether a class has been marked, never which way. Emptied every day.
+
+| Column | What it holds |
+|---|---|
+| user_id | your account id |
+| day | the date |
+| sec | PESU's numbers for your class and section, so classmates share one look |
+| c | the course code |
+| s | when the class starts |
+| e | when it ends |
+| n | how many periods it has |
+| got | how many of them are marked |
+| state | waiting, due to be read, or finished |
+| next | when to look next |
+| asked | when PESU last answered for you |
+
 ### feedback
 Reports you send from You → Report.
 

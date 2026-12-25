@@ -1,4 +1,4 @@
-// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 4fc10da).
+// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 3e0eb81).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── signin ───
