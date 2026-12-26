@@ -1,4 +1,4 @@
-# Parts of Predctr's converter/server.py, copied word for word by scripts/publish-privacy.mjs (commit b80c4e7).
+# Parts of Predctr's converter/server.py, copied word for word by scripts/publish-privacy.mjs (commit 8532b42).
 # The rest of this file (the PDF settings and the web server around it) isn't published.
 
 # ─── converter-delete ───
@@ -8,19 +8,27 @@ def convert(deck):
     kind = kind_of(deck)
     if not kind:
         return None
-    with one_at_a_time, tempfile.TemporaryDirectory(prefix="deck-") as folder:
+    profile = profiles.get()  # waits while both are busy
+    try:
+        return run(deck, kind, profile)
+    finally:
+        profiles.put(profile)
+
+
+def run(deck, kind, profile):
+    with tempfile.TemporaryDirectory(prefix="deck-") as folder:
         source = Path(folder, kind[0])  # LibreOffice picks its reader by the name
         pdf = Path(folder, "deck.pdf")
         source.write_bytes(deck)
-        command = [*SOFFICE, f"-env:UserInstallation=file://{PROFILE}", "--headless", "--norestore", "--nolockcheck",
+        command = [*SOFFICE, f"-env:UserInstallation=file://{profile}", "--headless", "--norestore", "--nolockcheck",
                    "--convert-to", FILTER % kind[1], "--outdir", folder, str(source)]
-        run = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        office = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         try:
-            run.wait(TIMEOUT)
+            office.wait(TIMEOUT)
         except subprocess.TimeoutExpired:
             # soffice starts a second process that does the work: stop the whole group, or it would hold the profile.
-            os.killpg(run.pid, signal.SIGKILL) if hasattr(os, "killpg") else run.kill()
-            run.wait()
+            os.killpg(office.pid, signal.SIGKILL) if hasattr(os, "killpg") else office.kill()
+            office.wait()
             return None
         data = pdf.read_bytes() if pdf.exists() else b""
         return data if data.startswith(b"%PDF") else None

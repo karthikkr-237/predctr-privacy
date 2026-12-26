@@ -236,6 +236,8 @@ The attendance widget, if you linked a phone, and your next exams' seats if you 
 | read_at | when your attendance was last read for the widget |
 | state | sealed (encrypted): your timetable, today's classes and your next exams' seats |
 | seals | iPhone only: hashes of the one-time passes its next request may carry, so a copied script stops working |
+| app_v | Android only: the version of the widget app on that phone, so Predctr can say when it's old |
+| app_auto | Android only: whether that app may update itself, so Predctr can tell you to turn it on |
 
 ### wrapped_views
 When you watched Sem Wrapped.

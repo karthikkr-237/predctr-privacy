@@ -12,7 +12,7 @@ Study finds your slides. Those are left out on purpose.
 ## My promise
 
 This is the exact code that runs on predctr.app for everything listed below. Not a cleaned-up version or a sample:
-it's copied word for word from Predctr's own code. These parts last changed at commit `b80c4e7`.
+it's copied word for word from Predctr's own code. These parts last changed at commit `8532b42`.
 
 It stays that way. Whenever any of these parts change, this repo is updated first, and only then does the change go
 live. Predctr's own deploy refuses to go ahead until it is.
@@ -31,14 +31,14 @@ predctr.app@gmail.com and I'll fix it and explain it publicly.
 | Predctr only reads your profile, semesters, courses, attendance, ISA marks and results, if you link the widget, your timetable, and with Premium, your exam seats. Your course files are read only when you use Study. | [src/mobile.js](src/mobile.js#L11), [src/pesu.js](src/pesu.js) |
 | Study: a password you type signs you in to PESU once and is never saved. | [src/app.js](src/app.js#L80-L102), [src/materials.js](src/materials.js#L22-L31) |
 | Study: that sign-in stays in your browser, sealed so only Predctr's server can use it and only for you, and ends after 25 minutes without use. | [src/materials.js](src/materials.js#L6-L18) |
-| Study: your files go straight from PESU to your phone. Predctr keeps no file. | [src/app.js](src/app.js#L106-L110), [src/materials.js](src/materials.js#L50-L72) |
-| Study: PowerPoint and Word files are turned into PDF by Predctr's own converter. It isn't told whose they are, has no internet access, and deletes each one as soon as it's done. | [src/materials.js](src/materials.js#L35-L46), [converter/index.js](converter/index.js#L6-L19), [converter/server.py](converter/server.py#L6-L26), [converter/server.py](converter/server.py#L30-L31) |
+| Study: your files go straight from PESU to your phone. Predctr keeps no file. | [src/app.js](src/app.js#L106-L112), [src/materials.js](src/materials.js#L63-L85) |
+| Study: PowerPoint and Word files are turned into PDF by Predctr's own converter. It isn't told whose they are, has no internet access, and deletes each one as soon as it's done. | [src/materials.js](src/materials.js#L35-L59), [converter/index.js](converter/index.js#L6-L19), [converter/server.py](converter/server.py#L6-L34), [converter/server.py](converter/server.py#L38-L39) |
 | Predctr never changes anything on PESU Academy. Every request it makes either signs in or reads. | [src/mobile.js](src/mobile.js), [src/pesu.js](src/pesu.js) |
 | Your SRN isn't stored, only a keyed fingerprint of it. | [src/crypto.js](src/crypto.js#L64), [src/users.js](src/users.js#L6-L77) |
 | Your name, marks, attendance and PESU sign-in are stored sealed, and the key isn't in the database. | [src/vault.js](src/vault.js), [src/crypto.js](src/crypto.js#L23) |
 | On your device, you stay signed in with a random token. Only its SHA-256 is stored. | [src/app.js](src/app.js#L6-L18) |
 | If you've supported Predctr, the owner can look for your account by your name or SRN, to give you Premium. Names are opened in memory to compare them; what comes back is only a department, semester and section. | [src/gifts.js](src/gifts.js#L6-L21) |
-| *Delete my account* removes everything about you, at once. | [src/app.js](src/app.js#L114-L124), [src/app.js](src/app.js#L22-L39) |
+| *Delete my account* removes everything about you, at once. | [src/app.js](src/app.js#L116-L126), [src/app.js](src/app.js#L22-L39) |
 | What's stored, column by column. | [SCHEMA.md](SCHEMA.md) |
 
 ## Files

@@ -1,4 +1,4 @@
-// Parts of Predctr's converter/index.js, copied word for word by scripts/publish-privacy.mjs (commit b80c4e7).
+// Parts of Predctr's converter/index.js, copied word for word by scripts/publish-privacy.mjs (commit 8532b42).
 // The rest of this file (how the work is shared out) isn't published.
 
 // ─── converter-start ───

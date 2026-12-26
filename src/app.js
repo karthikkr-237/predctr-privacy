@@ -1,4 +1,4 @@
-// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit b80c4e7).
+// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 8532b42).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── session ───
@@ -104,8 +104,10 @@ async function dropFromBoards(env, u) {
 // ─── study-download ───
 // Study: a file is handed to the student who asked and kept nowhere
       if (path === "/api/mat/file") {
-        let f = await fileOf(env, u, b.key, b.ref, now);
-        if (b.pdf === true) f = await asPdf(env, f); // PowerPoint and Word files become PDFs on the way
+        let f = await fileOf(env, u, b.key, b.ref, now); const lane = Number.isInteger(b.lane) && b.lane >= 0 ? b.lane % 64 : null;
+        if (b.pdf === true && b.early === true && !(f.size > DECK_MAX)) return new Response( // a bigger one is never converted: it goes straight through below, not kept in memory
+          asPdfEarly(env, f, lane), { headers: { "Content-Type": "application/octet-stream", "X-Early": "1", "Cache-Control": "no-store", ...SECURE } });
+        if (b.pdf === true) f = await asPdf(env, f, lane); // PowerPoint and Word files become PDFs on the way
         return new Response(f.body, { headers: { "Content-Type": f.type, ...(f.size ? { "Content-Length": String(f.size) } : {}), ...(f.made ? { "X-Made-From": f.made } : {}), "Cache-Control": "no-store", ...SECURE } });
       }
 
