@@ -229,9 +229,9 @@ The attendance widget, if you linked a phone, and your next exams' seats if you 
 | user_id | your account id |
 | id | a random id for the linked phone |
 | pubkey | the public half of a key made on that phone (the private half never leaves it); for an iPhone, the hash of a random key kept in its Keychain |
-| linked | when it was linked |
+| linked | when a phone was last linked (kept after you unlink it, so trying again on the same day isn't counted as another phone) |
 | last_t | the time on its newest request, so an old one can't be sent again |
-| links | how many phones you linked in the last 30 days |
+| links | how many phones you linked in the last 30 days, at most one a day |
 | links_from | when those 30 days began |
 | read_at | when your attendance was last read for the widget |
 | state | sealed (encrypted): your timetable, today's classes and your next exams' seats |
