@@ -95,6 +95,33 @@ Settings: the college calendar, ESA dates, the prediction model, one sealed copy
 | k | the setting's name |
 | v | its value. For Study: the random ids of the accounts that have it, with no name or SRN |
 
+### pay_orders
+Premium orders you started. Ones never paid are deleted within 14 days. No UPI ID, card or bank detail.
+
+| Column | What it holds |
+|---|---|
+| id | a random order number |
+| user_id | your account id |
+| sem | the semester it's for |
+| amount | the price in paise |
+| via | which way to pay: Cashfree, Paytm or a QR |
+| proof | what confirmed the payment |
+| status | waiting, failed, paid or refunded |
+| created | when you started it |
+| paid | when the payment was confirmed |
+| checked | when the payment company was last asked |
+| next | when to ask it again |
+
+### premium
+Who has Premium.
+
+| Column | What it holds |
+|---|---|
+| user_id | your account id |
+| sem | the semester it lasts through |
+| since | when it opened |
+| ends | when it ends |
+
 ### push_subs
 Devices that get your alerts.
 
@@ -263,6 +290,7 @@ When you watched Sem Wrapped.
 | charts | PESU's own class charts (how many students scored what), shared by everyone in a class. |
 | drops | New-marks notices for a whole section, with no student attached. |
 | invites | Invite links the owner makes so a few students of other years can try Predctr early: the link's code and name, how many can use it and how many have, and when it ends. Not who used it. |
+| pay_heard | Payment alerts from the owner's phone: an amount and a time, kept 30 days. The words and the payer's name are thrown away. |
 | payments | Tips the owner records by hand: amount, date and a sealed note. |
 | pool | Anonymous counts for predictions: how many students with a Final ISA got each grade. No ids, no times. |
 | sec_seen | Which marks a section has already seen, with no student attached. |
