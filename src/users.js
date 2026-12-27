@@ -1,4 +1,4 @@
-// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit bd31218).
+// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 4c82207).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── signin ───
@@ -55,6 +55,8 @@ export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch,
     catch (e) { /* unknown: decided at their first check */ }
     const open = eligible(branch, semNo);
     if (invite && (!open || semNo == null)) came = await claimInvite(env, invite, now);
+    // How many of which department were turned away (no one's name or SRN): PESU may call a B.Tech department something we don't know.
+    if (!open && !came) await run(env, "INSERT INTO meta (k, v) VALUES (?, '1') ON CONFLICT(k) DO UPDATE SET v = CAST(v AS INTEGER) + 1", `refused:${semNo || "?"}:${String(branch || "?").slice(0, 40)}`);
     if (!open && !came) throw new AppError("closed", invite ? INVITE_OVER : NOT_YET, 403);
   }
   const id = existing ? existing.id : randomToken(12);

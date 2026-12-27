@@ -287,6 +287,7 @@ When you watched Sem Wrapped.
 |---|---|
 | admin_days | Daily totals for the owner's dashboard: how many students, active, new. |
 | calib | Old prediction data: a Final ISA and the grade it led to, with no student attached. |
+| catalog | First-year course lists (course code, name, credits) and how many students have each, so Try it shows PESU's real courses. Nothing about any one student. |
 | charts | PESU's own class charts (how many students scored what), shared by everyone in a class. |
 | drops | New-marks notices for a whole section, with no student attached. |
 | invites | Invite links the owner makes so a few students of other years can try Predctr early: the link's code and name, how many can use it and how many have, and when it ends. Not who used it. |
