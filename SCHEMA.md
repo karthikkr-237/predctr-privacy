@@ -238,6 +238,7 @@ The attendance widget, if you linked a phone, and your next exams' seats if you 
 | seals | iPhone only: hashes of the one-time passes its next request may carry, so a copied script stops working |
 | app_v | Android only: the version of the widget app on that phone, so Predctr can say when it's old |
 | app_auto | Android only: whether that app may update itself, so Predctr can tell you to turn it on |
+| day_links | how many times you linked on the day of the last link, so there can be a limit |
 
 ### wrapped_views
 When you watched Sem Wrapped.
