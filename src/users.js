@@ -1,43 +1,90 @@
-// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 4c82207).
+// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit f13f1da).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── signin ───
 // Sign-in: the password goes to PESU Academy once and is not saved; wrong-password limits
 /* ---------- sign-in ---------- */
-// Wrong-password limits (rows in login_attempts): 5 per SRN, and IP_MAX per network (stops one person trying a
-// password across many SRNs). Both are stored only as keyed fingerprints (vault.js), never the SRN or the address.
-// Campus Wi-Fi shares one address, so the network limit is generous.
-export const IP_MAX = 50;
-export async function tooManyFails(env, key, max, now) {
-  if (!key) return false;
-  const att = await one(env, "SELECT fails, window_start FROM login_attempts WHERE srn = ?", key);
-  return Boolean(att && att.fails >= max && now - att.window_start < 15 * MIN);
+// Password-guessing limits (rows in login_attempts), stored only as keyed fingerprints (vault.js), never the SRN or the
+// address. Every try is counted before PESU is asked, in one step the database can't do twice at once, so a script
+// sending hundreds together gets no more tries than one sending them singly. A right password gives its try back.
+//  - each SRN: SRN_MAX in 15 minutes, SRN_DAY in a day
+//  - each network: IP_MAX in 15 minutes, IP_DAY in a day (campus Wi-Fi shares one address, so not lower), and ASKS_DAY
+//    sign-ins a day that stop at "type your PIN"
+//  - everyone together: ALL_MAX in 15 minutes. Past it new sign-ins pause, however many networks the tries come from.
+//  - everyone outside India together: ABROAD_MAX, counted apart, so a script on foreign addresses can't pause it for India.
+// A pause never stops a browser that's already signed in, or someone with the right PIN (door.js).
+export const SRN_MAX = 5, SRN_DAY = 15, IP_MAX = 20, IP_DAY = 100, ALL_MAX = 60, ABROAD_MAX = 10, ASKS_DAY = 300;
+const ALL_KEY = "ip2:all", ABROAD_KEY = "ip2:abroad", PAUSED = "Sign-ins are paused for a few minutes because someone is guessing passwords. Try again in 15 minutes. If you're already signed in, nothing changes.";
+const takeTry = (env, key, max, win, now) => env.DB.prepare(`INSERT INTO login_attempts (srn, fails, window_start) VALUES (?1, 1, ?2)
+  ON CONFLICT(srn) DO UPDATE SET fails = CASE WHEN window_start <= ?3 THEN 1 ELSE fails + 1 END, window_start = CASE WHEN window_start <= ?3 THEN ?2 ELSE window_start END
+  WHERE fails < ?4 OR window_start <= ?3 RETURNING fails`).bind(key, now, now - win, max);
+const giveBack = (env, key) => env.DB.prepare("UPDATE login_attempts SET fails = MAX(0, fails - 1) WHERE srn = ?").bind(key);
+// Takes one try from every limit, or none and says which limit is full. { ok, right(), undo(), spare() }: right() after a
+// correct password, undo() when PESU couldn't be asked, spare() gives the network its try back when nothing was checked.
+// A wrong password or PIN simply stays counted.
+export async function startTry(env, { fp, net = null, now }) {
+  const limits = [[fp, SRN_MAX, 15 * MIN], [`${fp}|day`, SRN_DAY, DAY], ...(net ? [[net, IP_MAX, 15 * MIN], [`${net}|day`, IP_DAY, DAY]] : [])];
+  const got = (await env.DB.batch(limits.map(([k, max, win]) => takeTry(env, k, max, win, now)))).map((r) => Boolean(r.results?.length));
+  const taken = limits.filter((_, i) => got[i]).map(([k]) => k), undo = () => (taken.length ? env.DB.batch(taken.map((k) => giveBack(env, k))) : null);
+  if (taken.length < limits.length) {
+    await undo();
+    return { ok: false, day: !got[1] || Boolean(net && !got[3]) };
+  }
+  return { ok: true, undo, spare: () => (net ? env.DB.batch([giveBack(env, net), giveBack(env, `${net}|day`)]) : null), right: () => env.DB.batch(limits.map(([k]) => (k.startsWith(fp) ? env.DB.prepare("DELETE FROM login_attempts WHERE srn = ?").bind(k) : giveBack(env, k)))) };
 }
-export async function noteFail(env, key, now) {
-  if (!key) return;
-  const cut = now - 15 * MIN; // a new 15-minute window starts after the old one ends
-  await run(env, "INSERT INTO login_attempts (srn, fails, window_start) VALUES (?, 1, ?) ON CONFLICT(srn) DO UPDATE SET fails = CASE WHEN window_start <= ? THEN 1 ELSE fails + 1 END, window_start = CASE WHEN window_start <= ? THEN ? ELSE window_start END", key, now, cut, cut, now);
+export const tryError = (t) => new AppError("rate", t.day ? "Too many tries today. Try again tomorrow." : "Too many tries. Wait 15 minutes and try again.", 429);
+// An account the owner has blocked (meta "blocked:<fingerprint>"): it can't sign in again, whatever the network.
+export const blockKey = (fp) => `blocked:${fp}`;
+
+// The owner's phones hear about it when sign-ins pause (/api/news has the words). Never breaks a sign-in.
+async function tellOwner(env, what, { fetchImpl, now, gap = 0 }) {
+  try {
+    const first = await one(env, "INSERT INTO meta (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = excluded.v WHERE CAST(v AS INTEGER) <= ?3 RETURNING k", what, String(now), now - gap);
+    if (first) for (const id of String(env.ADMIN_IDS || "").split(",").map((s) => s.trim()).filter(Boolean)) await pushUser(env, id, { fetchImpl, now });
+  } catch (e) { console.error("tell owner", String(e.message || e).slice(0, 120)); }
 }
 
-export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch, now = Date.now(), share = true, ip = null, invite = null } = {}) {
+// `here`: who this browser is already signed in as, if anyone. `pin`, `wait`, `forgot`: the second lock (door.js).
+export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch, now = Date.now(), share = true, ip = null, invite = null, abroad = false, here = null, pin = null, wait = null, forgot = false, what = null } = {}) {
   srn = String(srn || "").trim().toUpperCase();
   if (!/^PES[0-9A-Z]{6,16}$/.test(srn) || !password || String(password).length > 200) throw new AppError("input", "Enter your SRN and password.");
   // The SRN is used as typed only to sign in to PESU; the database knows the account by its fingerprint.
   const fp = await srnKey(env, srn), net = await netKey(env, ip);
-  if (await tooManyFails(env, fp, 5, now) || await tooManyFails(env, net, IP_MAX, now)) throw new AppError("rate", "Too many tries. Wait 15 minutes and try again.", 429);
+  const [flags, acc] = await Promise.all([env.DB.prepare("SELECT k FROM meta WHERE k IN (?, 'door_shut')").bind(blockKey(fp)).all().then((r) => (r.results || []).map((x) => x.k)),
+    one(env, "SELECT id, pin, pin_at FROM users WHERE srn IN (?, ?)", fp, srn)]);
+  if (flags.includes(blockKey(fp))) throw new AppError("blocked", "This account can't use Predctr. Think it's a mistake? Email predctr.app@gmail.com.", 403);
+  // A browser already signed in to this account has its own count, so nobody else's tries can use it up.
+  const tries = await startTry(env, { fp: acc && here?.id === acc.id ? `${fp}|here` : fp, net, now });
+  if (!tries.ok) throw tryError(tries);
+
+  // The second lock, before PESU is asked anything: a stranger's password is never even tried on an account with a PIN.
+  let door;
+  try { door = await doorFor(env, acc, { here, pin, wait, forgot, abroad, strict: isOwnerId(env, acc?.id), now }); }
+  catch (e) {
+    if (!(e instanceof Shut)) { await tries.undo(); throw e; }
+    if (e.code !== "pin_wrong") { await tries.spare(); if (net && !(await takeTry(env, `${net}|asks`, ASKS_DAY, DAY, now).first())) throw tryError({ day: true }); }
+    throw new AppError(e.code, e.message, e.status);
+  }
+  const everyone = door.sure ? null : abroad ? ABROAD_KEY : ALL_KEY;
+  if (everyone) {
+    // The owner's switch: nobody new for now. A signed-in browser and the right PIN still work.
+    if (flags.includes("door_shut")) { await tries.undo(); throw new AppError("shut", "New sign-ins are paused for a while to keep accounts safe. If you're already signed in somewhere, nothing changes.", 503); }
+    if (!(await takeTry(env, everyone, abroad ? ABROAD_MAX : ALL_MAX, 15 * MIN, now).first())) { await tries.undo(); await tellOwner(env, "signin_paused", { fetchImpl, now, gap: 15 * MIN }); throw new AppError("rate", PAUSED, 429); }
+  }
+  const allBack = () => (everyone ? giveBack(env, everyone).run() : null);
 
   const m = new PesuMobile({ fetchImpl, clock: () => now });
   let prof;
   try { prof = (await m.login(srn, password)).profile; }
   catch (e) {
-    if (e.code === "auth") {
-      await noteFail(env, fp, now);
-      await noteFail(env, net, now);
-      throw new AppError("auth", "PESU Academy didn't accept that SRN or password.", 401);
-    }
+    if (e.code === "auth") throw new AppError("auth", "PESU Academy didn't accept that SRN or password.", 401); // the try stays counted
+    await tries.undo(); await allBack();
     throw new AppError(e.code || "pesu", e.message || "Couldn't reach PESU Academy.", 502);
   }
-  await run(env, "DELETE FROM login_attempts WHERE srn = ?", fp);
+  await tries.right(); await allBack();
+  if (door.how === "ask") { // nothing is opened or saved yet: this browser may come in a day from now
+    try { return { userId: acc.id, wait: await askToWait(env, acc.id, what, now) }; } catch (e) { throw e instanceof Shut ? new AppError(e.code, e.message, e.status) : e; }
+  }
 
   // An account from before SRNs were fingerprinted still has it plain: converted first (vault.js), then found as usual.
   let existing = await one(env, "SELECT * FROM users WHERE srn IN (?, ?)", fp, srn);
@@ -73,8 +120,12 @@ export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch,
   const sync = await syncUser(env, user, { fetchImpl, now, mobile: m, full: true, listed });
   await noteAsked(env, "signin", m.requests, now);
   const token = randomToken();
-  await run(env, "INSERT INTO app_sessions (token_hash, user_id, created, expires) VALUES (?, ?, ?, ?)", await sha256(token), id, now, now + 90 * DAY);
-  return { token, userId: id, sync, srn };
+  // Signing in again in the same browser replaces its old sign-in, and keeps how and when it first came in.
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO app_sessions (token_hash, user_id, created, expires, how, what) VALUES (?, ?, ?, ?, ?, ?)").bind(await sha256(token), id, door.known ? here.s_at : now, now + 90 * DAY, door.how ?? null, what),
+    ...(door.known ? [env.DB.prepare("DELETE FROM app_sessions WHERE token_hash = ?").bind(here.s_key)] : []),
+    ...(door.wait ? [env.DB.prepare("DELETE FROM signin_waits WHERE user_id = ?").bind(id)] : [])]);
+  return { token, userId: id, sync, srn, again: Boolean(existing) && !door.known };
 }
 
 

@@ -22,6 +22,8 @@ Your sign-ins to Predctr, one per device.
 | user_id | your account id |
 | created | when you signed in |
 | expires | when it ends |
+| how | whether it was opened with your PIN, a password only, or after waiting a day |
+| what | the kind of browser, like "Chrome on Android" |
 
 ### badges
 Top 10 share cards you made.
@@ -149,6 +151,18 @@ Saved leaderboards, rebuilt every 30 minutes.
 | at | when |
 | json | sealed (encrypted): the board |
 
+### signin_waits
+Someone with your password but not your PIN, waiting a day to come in, so your phones can stop them.
+
+| Column | What it holds |
+|---|---|
+| key | SHA-256 of the random key that browser holds |
+| user_id | your account id |
+| what | the kind of browser, like "Chrome on Android" |
+| asked | when they asked |
+| ready | when they may come in |
+| stopped | when you said no |
+
 ### standings
 Numbers used to rank you, under your random id.
 
@@ -238,6 +252,9 @@ One row per account.
 | sealed | 1 once this row is encrypted |
 | look | sealed (encrypted): the character you designed, if you did: its shape, eyes, colour, hat and sky |
 | early | which invite link you came in with, if your year isn't open yet |
+| pin | a keyed fingerprint of your Predctr PIN, never the PIN |
+| pin_at | when you chose it |
+| pin_by | which of your sign-ins chose it (its SHA-256) |
 
 ### widget_codes
 A one-time code while you link the widget.
