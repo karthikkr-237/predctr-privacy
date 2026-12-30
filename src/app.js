@@ -1,4 +1,4 @@
-// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit f13f1da).
+// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 096a9b1).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── session ───
@@ -45,12 +45,12 @@ async function dropFromBoards(env, u) {
     // A flood is turned away before it costs the database anything (LOGIN_LIMIT in wrangler.toml).
     if (env.LOGIN_LIMIT) { try { if (!(await env.LOGIN_LIMIT.limit({ key: visitor(req) })).success) return fail("rate", "Too many tries. Wait a minute and try again.", 429); } catch (e) { /* the counts below still hold */ } }
     const b = await body(req), ip = req.headers.get("CF-Connecting-IP");
-    let person = false;
+    let person = null;
     try { person = await isPerson(env, b.check); } catch (e) { return fail("human", "Couldn't check you're a person. Try again in a moment.", 503); }
     if (!person) return fail("human", "Couldn't check you're a person. Refresh Predctr and try again.", 403);
     try {
       const r = await signIn(env, b.srn, b.password, { now, share: b.share !== false, invite: typeof b.invite === "string" ? b.invite.slice(0, 40) : null, ip: ip ? visitorKey(ip) : null, abroad: isAbroad(req),
-        here: await currentUser(env, req, now), pin: b.pin, wait: b.wait, forgot: b.forgot === true, what: whatIs(req.headers.get("User-Agent")) });
+        here: await currentUser(env, req, now), pin: b.pin, wait: b.wait, forgot: b.forgot === true, person: person === "ok", what: whatIs(req.headers.get("User-Agent")) });
       // Their other phones hear of it, after this one has its answer (/api/news has the words).
       if (r.again || r.wait) await linkedNow({ user: r.userId });
       if (r.wait) return json({ wait: r.wait }, 202);

@@ -1,4 +1,4 @@
-// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit f13f1da).
+// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 096a9b1).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── signin ───
@@ -9,11 +9,13 @@
 // sending hundreds together gets no more tries than one sending them singly. A right password gives its try back.
 //  - each SRN: SRN_MAX in 15 minutes, SRN_DAY in a day
 //  - each network: IP_MAX in 15 minutes, IP_DAY in a day (campus Wi-Fi shares one address, so not lower), and ASKS_DAY
-//    sign-ins a day that stop at "type your PIN"
+//    sign-ins a day that stop at "type your PIN". PEOPLE times as many while Cloudflare says a person is asking, not a script:
+//    one campus has hundreds of students, and a PESU sign-in has to be made again every 30 days
+//  - a browser already signed in to that account: only that account's own count, never the network's
 //  - everyone together: ALL_MAX in 15 minutes. Past it new sign-ins pause, however many networks the tries come from.
 //  - everyone outside India together: ABROAD_MAX, counted apart, so a script on foreign addresses can't pause it for India.
 // A pause never stops a browser that's already signed in, or someone with the right PIN (door.js).
-export const SRN_MAX = 5, SRN_DAY = 15, IP_MAX = 20, IP_DAY = 100, ALL_MAX = 60, ABROAD_MAX = 10, ASKS_DAY = 300;
+export const SRN_MAX = 5, SRN_DAY = 15, IP_MAX = 20, IP_DAY = 100, ALL_MAX = 60, ABROAD_MAX = 10, ASKS_DAY = 300, PEOPLE = 3;
 const ALL_KEY = "ip2:all", ABROAD_KEY = "ip2:abroad", PAUSED = "Sign-ins are paused for a few minutes because someone is guessing passwords. Try again in 15 minutes. If you're already signed in, nothing changes.";
 const takeTry = (env, key, max, win, now) => env.DB.prepare(`INSERT INTO login_attempts (srn, fails, window_start) VALUES (?1, 1, ?2)
   ON CONFLICT(srn) DO UPDATE SET fails = CASE WHEN window_start <= ?3 THEN 1 ELSE fails + 1 END, window_start = CASE WHEN window_start <= ?3 THEN ?2 ELSE window_start END
@@ -22,8 +24,8 @@ const giveBack = (env, key) => env.DB.prepare("UPDATE login_attempts SET fails =
 // Takes one try from every limit, or none and says which limit is full. { ok, right(), undo(), spare() }: right() after a
 // correct password, undo() when PESU couldn't be asked, spare() gives the network its try back when nothing was checked.
 // A wrong password or PIN simply stays counted.
-export async function startTry(env, { fp, net = null, now }) {
-  const limits = [[fp, SRN_MAX, 15 * MIN], [`${fp}|day`, SRN_DAY, DAY], ...(net ? [[net, IP_MAX, 15 * MIN], [`${net}|day`, IP_DAY, DAY]] : [])];
+export async function startTry(env, { fp, net = null, now, room = 1 }) {
+  const limits = [[fp, SRN_MAX, 15 * MIN], [`${fp}|day`, SRN_DAY, DAY], ...(net ? [[net, IP_MAX * room, 15 * MIN], [`${net}|day`, IP_DAY * room, DAY]] : [])];
   const got = (await env.DB.batch(limits.map(([k, max, win]) => takeTry(env, k, max, win, now)))).map((r) => Boolean(r.results?.length));
   const taken = limits.filter((_, i) => got[i]).map(([k]) => k), undo = () => (taken.length ? env.DB.batch(taken.map((k) => giveBack(env, k))) : null);
   if (taken.length < limits.length) {
@@ -45,7 +47,7 @@ async function tellOwner(env, what, { fetchImpl, now, gap = 0 }) {
 }
 
 // `here`: who this browser is already signed in as, if anyone. `pin`, `wait`, `forgot`: the second lock (door.js).
-export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch, now = Date.now(), share = true, ip = null, invite = null, abroad = false, here = null, pin = null, wait = null, forgot = false, what = null } = {}) {
+export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch, now = Date.now(), share = true, ip = null, invite = null, abroad = false, here = null, pin = null, wait = null, forgot = false, what = null, person = false } = {}) {
   srn = String(srn || "").trim().toUpperCase();
   if (!/^PES[0-9A-Z]{6,16}$/.test(srn) || !password || String(password).length > 200) throw new AppError("input", "Enter your SRN and password.");
   // The SRN is used as typed only to sign in to PESU; the database knows the account by its fingerprint.
@@ -54,7 +56,7 @@ export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch,
     one(env, "SELECT id, pin, pin_at FROM users WHERE srn IN (?, ?)", fp, srn)]);
   if (flags.includes(blockKey(fp))) throw new AppError("blocked", "This account can't use Predctr. Think it's a mistake? Email predctr.app@gmail.com.", 403);
   // A browser already signed in to this account has its own count, so nobody else's tries can use it up.
-  const tries = await startTry(env, { fp: acc && here?.id === acc.id ? `${fp}|here` : fp, net, now });
+  const known = Boolean(acc && here?.id === acc.id), tries = await startTry(env, { fp: known ? `${fp}|here` : fp, net: known ? null : net, now, room: person ? PEOPLE : 1 });
   if (!tries.ok) throw tryError(tries);
 
   // The second lock, before PESU is asked anything: a stranger's password is never even tried on an account with a PIN.
