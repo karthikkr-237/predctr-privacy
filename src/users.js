@@ -1,4 +1,4 @@
-// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 773552a).
+// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 7e0d964).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── signin ───
@@ -24,17 +24,19 @@ const giveBack = (env, key) => env.DB.prepare("UPDATE login_attempts SET fails =
 // Takes one try from every limit, or none and says which limit is full. { ok, right(), undo(), spare() }: right() after a
 // correct password, undo() when PESU couldn't be asked, spare() gives the network its try back when nothing was checked.
 // A wrong password or PIN simply stays counted.
-export async function startTry(env, { fp, net = null, now, room = 1 }) {
-  const limits = [[fp, SRN_MAX, 15 * MIN], [`${fp}|day`, SRN_DAY, DAY], ...(net ? [[net, IP_MAX * room, 15 * MIN], [`${net}|day`, IP_DAY * room, DAY]] : [])];
+// `web`: typed for PESU's website, which blocks the account itself after too many wrong ones: 3, then half an hour's wait.
+export const WEB_MAX = 3;
+export async function startTry(env, { fp, net = null, now, room = 1, web = false }) {
+  const limits = [[fp, SRN_MAX, 15 * MIN], [`${fp}|day`, SRN_DAY, DAY], ...(net ? [[net, IP_MAX * room, 15 * MIN], [`${net}|day`, IP_DAY * room, DAY]] : []), ...(web ? [[`${fp}|web`, WEB_MAX, 30 * MIN]] : [])];
   const got = (await env.DB.batch(limits.map(([k, max, win]) => takeTry(env, k, max, win, now)))).map((r) => Boolean(r.results?.length));
   const taken = limits.filter((_, i) => got[i]).map(([k]) => k), undo = () => (taken.length ? env.DB.batch(taken.map((k) => giveBack(env, k))) : null);
   if (taken.length < limits.length) {
     await undo();
-    return { ok: false, day: !got[1] || Boolean(net && !got[3]) };
+    return { ok: false, day: !got[1] || Boolean(net && !got[3]), web: web && !got.at(-1) };
   }
   return { ok: true, undo, spare: () => (net ? env.DB.batch([giveBack(env, net), giveBack(env, `${net}|day`)]) : null), right: () => env.DB.batch(limits.map(([k]) => (k.startsWith(fp) ? env.DB.prepare("DELETE FROM login_attempts WHERE srn = ?").bind(k) : giveBack(env, k)))) };
 }
-export const tryError = (t) => new AppError("rate", t.day ? "Too many tries today. Try again tomorrow." : "Too many tries. Wait 15 minutes and try again.", 429);
+export const tryError = (t) => new AppError("rate", t.web ? "That's 3 wrong passwords. PESU blocks an account after too many, so wait 30 minutes before trying again." : t.day ? "Too many tries today. Try again tomorrow." : "Too many tries. Wait 15 minutes and try again.", 429);
 // An account the owner has blocked (meta "blocked:<fingerprint>"): it can't sign in again, whatever the network.
 export const blockKey = (fp) => `blocked:${fp}`;
 
@@ -187,7 +189,7 @@ export async function resultsJob(env, { fetchImpl = globalThis.fetch, now = Date
     const t0 = Date.now(); await web.login(cred.srn, cred.pw); got = await takeResults(env, id, web, now + Date.now() - t0);
     wait = got === "not_yet" ? (out ? 3600e3 : 12 * 3600e3) : 12 * 3600e3;
     if (got === "in") await pushUser(env, id, { fetchImpl, now });
-  } catch (e) { got = e.code || "error"; if (got === "auth") wait = 12 * 3600e3; /* chartJob tells them if the password changed */ }
+  } catch (e) { got = e.code || "error"; if (got === "locked") wait = 3600e3; if (got === "auth") wait = 12 * 3600e3; /* chartJob tells them if the password changed */ }
   await noteAsked(env, "results", web.requests, now); await save(now + wait); return got;
 }
 

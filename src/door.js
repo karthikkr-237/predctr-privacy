@@ -1,4 +1,4 @@
-// Parts of Predctr's src/door.js, copied word for word by scripts/publish-privacy.mjs (commit 773552a).
+// Parts of Predctr's src/door.js, copied word for word by scripts/publish-privacy.mjs (commit 7e0d964).
 // The rest of this file (when the PIN is asked for, and the limits around it) isn't published.
 
 // ─── pin ───

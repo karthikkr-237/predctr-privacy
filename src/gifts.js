@@ -1,4 +1,4 @@
-// Parts of Predctr's src/gifts.js, copied word for word by scripts/publish-privacy.mjs (commit 773552a).
+// Parts of Predctr's src/gifts.js, copied word for word by scripts/publish-privacy.mjs (commit 7e0d964).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── gift-find ───

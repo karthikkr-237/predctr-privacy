@@ -1,4 +1,4 @@
-// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 773552a).
+// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 7e0d964).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── session ───
@@ -69,11 +69,12 @@ async function dropFromBoards(env, u) {
     if (!b.password || String(b.password).length > 200) return fail("input", "Enter your PESU password.", 400);
     // The database doesn't know the SRN, so the student types it; it must be the one they signed in with.
     if (!/^PES[0-9A-Z]{6,16}$/.test(srn) || (await srnKey(env, srn)) !== u.srn && srn !== u.srn) return fail("srn", "Enter the SRN you signed in with.", 400);
-    // Same wrong-password limit as sign-in (5 per SRN per 15 minutes), so this box can't be used to guess either.
-    const tries = await startTry(env, { fp: u.srn, now });
+    // Same wrong-password limit as sign-in (and 3 per half hour on PESU's website), so this box can't be used to guess either.
+    const tries = await startTry(env, { fp: u.srn, now, web: true });
     if (!tries.ok) return fail("rate", tryError(tries).message, 429);
     try { await new PesuWeb().login(srn, b.password); await tries.right(); }
     catch (e) {
+      if (e.code === "locked") return fail("locked", e.message, 429); // the try stays counted
       if (e.code !== "auth") { await tries.undo(); return fail("pesu", "Couldn't reach PESU Academy. Try again.", 502); }
       return fail("auth", "PESU Academy didn't accept that password.", 401);
     }
@@ -96,13 +97,14 @@ async function dropFromBoards(env, u) {
       const srn = String(b.srn || "").trim().toUpperCase();
       if (!b.password || String(b.password).length > 200) return fail("need_password", "Enter your PESU password to get your results.", 400);
       if (!/^PES[0-9A-Z]{6,16}$/.test(srn) || (await srnKey(env, srn)) !== u.srn && srn !== u.srn) return fail("srn", "Enter the SRN you signed in with.", 400);
-      tries = await startTry(env, { fp: u.srn, now }); // counted before PESU is asked, as at sign-in
+      tries = await startTry(env, { fp: u.srn, now, web: true }); // counted before PESU is asked, as at sign-in
       if (!tries.ok) return fail("rate", tryError(tries).message, 429);
       cred = { srn, pw: String(b.password) };
     }
     try { await web.login(cred.srn, cred.pw); if (tries) { await tries.right(); tries = null; } return json({ state: await takeResults(env, u.id, web, Date.now()) }); }
     catch (e) {
       if (e.code === "auth") return fail(tries ? "auth" : "need_password", tries ? "PESU Academy didn't accept that password." : "Your saved PESU password stopped working. Enter it again.", tries ? 401 : 400);
+      if (e.code === "locked") return fail("locked", e.message, 429); // the try stays counted
       if (tries) await tries.undo();
       if (e.code === "busy") return fail("busy", e.message, 409);
       return fail("pesu", "PESU's website isn't answering right now. Lots of people are checking results. Try again in a few minutes.", 502);
@@ -124,12 +126,13 @@ async function dropFromBoards(env, u) {
           const srn = String(b.srn || "").trim().toUpperCase();
           if (!b.password || String(b.password).length > 200) return fail("need_password", "Enter your PESU password to open your course files.", 400);
           if (!/^PES[0-9A-Z]{6,16}$/.test(srn) || (await srnKey(env, srn)) !== u.srn && srn !== u.srn) return fail("srn", "Enter the SRN you signed in with.", 400);
-          tries = await startTry(env, { fp: u.srn, now }); // counted before PESU is asked, as at sign-in
+          tries = await startTry(env, { fp: u.srn, now, web: true }); // counted before PESU is asked, as at sign-in
           if (!tries.ok) return fail("rate", tryError(tries).message, 429);
           cred = { srn, pw: String(b.password) };
         }
         try { const r = await startMaterials(env, u, cred, now, await codesNow(env, u)); if (tries) await tries.right(); await noteAsked(env, "study", r.requests, now); await noteSem(env, r); return json(r); }
         catch (e) {
+          if (e.code === "locked") return fail("locked", e.message, 429); // the try stays counted
           if (e.code !== "auth") { if (tries) await tries.undo(); throw e; }
           return fail(b.password ? "auth" : "need_password", b.password ? "PESU Academy didn't accept that password." : "Your saved PESU password stopped working. Enter it again.", b.password ? 401 : 400);
         }

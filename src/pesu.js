@@ -84,7 +84,10 @@ export class PesuWeb {
     const pre = /name=["']_csrf["'][^>]*value=["']([^"']+)["']/.exec(root.text) || /value=["']([^"']+)["'][^>]*name=["']_csrf["']/.exec(root.text);
     if (!pre) throw new PesuError("layout", "The PESU Academy sign-in page changed (no CSRF token found).");
     const auth = await this.req("j_spring_security_check", { method: "POST", form: { j_username: srn, j_password: password, _csrf: pre[1] } });
-    if (/authfailed|error/i.test(auth.url) || isLoginPage(auth.text)) throw new PesuError("auth", "PESU Academy rejected the SRN or password.");
+    // After too many wrong passwords PESU blocks the account for a while, and then says no to the right one too.
+    const no = /authfailed|error/i.test(auth.url) || isLoginPage(auth.text);
+    if (no && /too many (incorrect|wrong|failed|invalid)[^<]{0,40}attempts/i.test(auth.text)) throw new PesuError("locked", "PESU has blocked sign-ins to your account for now, after too many wrong passwords. Wait 30 minutes, then try once more.");
+    if (no) throw new PesuError("auth", "PESU Academy rejected the SRN or password.");
     const home = await this.req("s/studentProfilePESU");
     if (isLoginPage(home.text)) throw new PesuError("auth", "Signed in, but PESU Academy sent the sign-in page back.");
     const meta = /<meta\s+name=["']csrf-token["']\s+content=["']([^"']+)["']/.exec(home.text);
