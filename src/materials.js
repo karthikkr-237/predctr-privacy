@@ -1,4 +1,4 @@
-// Parts of Predctr's src/materials.js, copied word for word by scripts/publish-privacy.mjs (commit 096a9b1).
+// Parts of Predctr's src/materials.js, copied word for word by scripts/publish-privacy.mjs (commit 7299f7f).
 // The rest of this file (how Study finds files on PESU's pages) isn't published.
 
 // ─── study-sealed ───
@@ -19,15 +19,12 @@ async function openRef(env, id, ref) {
 
 // ─── study-signin ───
 // All that happens to the password: one sign-in to PESU. It isn't stored, logged or sent back
-// Signs in to PESU's website and lists this semester's courses. `cred`: { srn, pw }.
-export async function startMaterials(env, u, cred, now) {
+// Signs in to PESU's website and lists this semester's courses. `cred`: { srn, pw }. `known`: their course codes, now and before.
+export async function startMaterials(env, u, cred, now, known) {
   const web = new PesuWeb();
   await web.login(cred.srn, cred.pw);
-  const sems = parseSemList(await web.semesterList());
-  const cur = [...sems].sort((a, b) => (b.no || 0) - (a.no || 0))[0];
-  if (!cur) throw new PesuError("layout", "PESU Academy listed no semesters.");
-  const courses = await coursesOf(web, cur.semid);
-  return { sem: cur.no || null, courses, key: await sealKey(env, u.id, web, now), requests: web.requests };
+  const list = await thisSem(web, u, known);
+  return { ...list, key: await sealKey(env, u.id, web, now), requests: web.requests };
 }
 
 // ─── study-slides ───

@@ -1,4 +1,4 @@
-// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 096a9b1).
+// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 7299f7f).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── session ───
@@ -104,7 +104,7 @@ async function dropFromBoards(env, u) {
           if (!tries.ok) return fail("rate", tryError(tries).message, 429);
           cred = { srn, pw: String(b.password) };
         }
-        try { const r = await startMaterials(env, u, cred, now); if (tries) await tries.right(); await noteAsked(env, "study", r.requests, now); return json(r); }
+        try { const r = await startMaterials(env, u, cred, now, await codesNow(env, u)); if (tries) await tries.right(); await noteAsked(env, "study", r.requests, now); await noteSem(env, r); return json(r); }
         catch (e) {
           if (e.code !== "auth") { if (tries) await tries.undo(); throw e; }
           return fail(b.password ? "auth" : "need_password", b.password ? "PESU Academy didn't accept that password." : "Your saved PESU password stopped working. Enter it again.", b.password ? 401 : 400);
