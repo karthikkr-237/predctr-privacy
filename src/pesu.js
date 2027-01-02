@@ -10,6 +10,19 @@ export class PesuError extends Error {
 
 const isLoginPage = (t) => /name=["']j_username["']/.test(t) && /j_password/.test(t);
 
+// { sem, sgpa, grades: { course code: grade } } from that page; the page shows one semester. Read by its words, in order: a course
+// code, its name, its grade. A course whose grade isn't a plain S to F (TAL: to be announced later) is left out.
+export function parseProvisional(html) {
+  const words = String(html || "").replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, "\n").replace(/&nbsp;/g, " ").split("\n").map((x) => x.trim()).filter(Boolean);
+  const isCode = (w) => /^\.?U[A-Z]\d{2}[A-Z]{2,3}\d{3}[A-Z0-9]{0,4}$/.test(w), grades = {};
+  const sem = words.map((w) => /^(\d)\s*Sem\b/i.exec(w)).find(Boolean), at = words.findIndex((w) => /^SGPA\b/i.test(w)), sg = at < 0 ? NaN : Number(words[at + 1]);
+  words.forEach((w, i) => {
+    if (!isCode(w)) return;
+    for (const x of words.slice(i + 2, i + 5)) { if (isCode(x)) break; if (/^[SABCDEF]$/.test(x)) { grades[w.replace(/^\./, "")] = x; break; } }
+  });
+  return { sem: sem ? +sem[1] : null, sgpa: sg > 0 && sg <= 10 ? sg : null, grades };
+}
+
 export class PesuWeb {
   constructor({ fetchImpl = globalThis.fetch, session = null } = {}) {
     // Call fetch unbound: Workers throws "Illegal invocation" if fetch runs with `this` set to another object.
@@ -91,6 +104,13 @@ export class PesuWeb {
     const r = await this.req("s/studentProfilePESUAdmin", { method: "POST", ajax: true, form: { controllerMode: 6402, actionType: 9, semid, menuId: 652 } });
     if (isLoginPage(r.text) || r.status === 403) throw new PesuError("expired", "Session expired.");
     return r.text;
+  }
+
+  // The website's Provisional Results page: where ESA results come out first (2 Jan 2027), before PESU's app has them.
+  async provisional() {
+    const r = await this.req("s/studentProfilePESUAdmin", { method: "POST", ajax: true, form: { controllerMode: 6402, actionType: 53, menuId: 652 } });
+    if (r.status === 401 || isLoginPage(r.text)) throw new PesuError("expired", "Session expired.");
+    return parseProvisional(r.text);
   }
 
   async isaChart({ subjectId, bcid, master, score, max }) {

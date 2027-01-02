@@ -1,4 +1,4 @@
-// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 7299f7f).
+// Parts of Predctr's src/users.js, copied word for word by scripts/publish-privacy.mjs (commit 773552a).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── signin ───
@@ -47,7 +47,7 @@ async function tellOwner(env, what, { fetchImpl, now, gap = 0 }) {
 }
 
 // `here`: who this browser is already signed in as, if anyone. `pin`, `wait`, `forgot`: the second lock (door.js).
-export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch, now = Date.now(), share = true, ip = null, invite = null, abroad = false, here = null, pin = null, wait = null, forgot = false, what = null, person = false } = {}) {
+export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch, now = Date.now(), share = true, ip = null, invite = null, abroad = false, here = null, pin = null, wait = null, forgot = false, what = null, person = false, later = () => {} } = {}) {
   srn = String(srn || "").trim().toUpperCase();
   if (!/^PES[0-9A-Z]{6,16}$/.test(srn) || !password || String(password).length > 200) throw new AppError("input", "Enter your SRN and password.");
   // The SRN is used as typed only to sign in to PESU; the database knows the account by its fingerprint.
@@ -127,9 +127,69 @@ export async function signIn(env, srn, password, { fetchImpl = globalThis.fetch,
     env.DB.prepare("INSERT INTO app_sessions (token_hash, user_id, created, expires, how, what) VALUES (?, ?, ?, ?, ?, ?)").bind(await sha256(token), id, door.known ? here.s_at : now, now + 90 * DAY, door.how ?? null, what),
     ...(door.known ? [env.DB.prepare("DELETE FROM app_sessions WHERE token_hash = ?").bind(here.s_key)] : []),
     ...(door.wait ? [env.DB.prepare("DELETE FROM signin_waits WHERE user_id = ?").bind(id)] : [])]);
+  // Their ESA results are out on PESU's website only: read with this same password while it's here. A slow PESU never holds the sign-in up.
+  try {
+    const no = sync.ok && resultsDue(await loadData(env, id));
+    if (no && await one(env, "SELECT 1 x FROM meta WHERE k = ? AND CAST(v AS INTEGER) > ?", outKey(no), now - 60 * DAY)) {
+      const t0 = Date.now(), web = new PesuWeb({ fetchImpl }), job = web.login(srn, password).then(() => takeResults(env, id, web, now + Date.now() - t0)).catch((e) => console.error("results", String(e.code || "error"))).then(() => noteAsked(env, "results", web.requests, now));
+      later(job); await Promise.race([job, new Promise((r) => setTimeout(r, 6e3))]);
+    }
+  } catch (e) { console.error("results", String(e.message || e).slice(0, 120)); }
   return { token, userId: id, sync, srn, again: Boolean(existing) && !door.known };
 }
 
+
+// ─── results-password ───
+// ESA results from PESU's website: a password typed for them is used once, never saved
+// ESA results came out on PESU's website while its app had none (2 Jan 2027), and the website only opens with the password:
+// the one typed now (used once, here or at sign-in), or the one kept by students who unlocked class charts.
+// The semester whose ESA results this student is waiting for: ISAs in, not one grade yet. null: none.
+export const resultsDue = (d) => (d?.sems || []).findLast((s) => !s.minor && s.no && !s.final && !s.courses.some((c) => c.grade) && s.courses.some((c) => c.finalIsa || c.comps.some((x) => x.kind === "isa2" && x.score != null)))?.no ?? null;
+export const outKey = (no) => `results_out:${no}`; // someone's results for that semester were read: everyone waiting for it is told on Home
+// Reads the page with `web`, already signed in, and saves the grades with the student's marks. "in" | "have" | "not_yet" (PESU's page
+// has no grades for that semester). Only this student's own page was read, so it's their own news, not their section's.
+export async function takeResults(env, userId, web, now, { sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  const asked = Date.now(), page = await web.provisional(); now += Date.now() - asked; // PESU can take its time: the hold below counts from now
+  // A check running right now would save its older copy over this one: wait for it, and hold the next one off.
+  for (let i = 0; ; i++) {
+    const at = now + i * 1500;
+    if (await one(env, "UPDATE users SET sync_lock = ? WHERE id = ? AND COALESCE(sync_lock, 0) < ? RETURNING id", at + 20e3, userId, at)) break;
+    if (i === 12) throw new AppError("busy", "Predctr is reading your marks right now. Try again in a minute.", 409);
+    await sleep(1500);
+  }
+  try {
+    const user = await one(env, "SELECT * FROM users WHERE id = ?", userId), d = user && await loadData(env, userId), no = resultsDue(d);
+    if (!no) return "have";
+    const s = d.sems.find((x) => x.no === no), before = JSON.parse(JSON.stringify(d.sems)), of = new Map(Object.entries(page.grades).map(([k, g]) => [cleanCode(k), g]));
+    if (page.sem !== no || !s.courses.some((c) => of.has(c.code))) return "not_yet";
+    for (const c of s.courses) if (of.has(c.code)) { c.grade = of.get(c.code); c.esaRaw = c.grade; }
+    s.final = s.courses.every((c) => c.grade); s.sgpa = page.sgpa; s.cgpa = null; // CGPA isn't on that page: the app works it out from the grades
+    d.news = [...diffSems(before, d.sems).map((c) => ({ ...c, at: now })), ...(d.news || [])].slice(0, 60);
+    await env.DB.batch([await putData(env, userId, d, now), env.DB.prepare("UPDATE users SET last_change = ? WHERE id = ?").bind(now, userId),
+      env.DB.prepare("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(outKey(no), String(now)), ...standingWrites(env, user, d, now, true)]);
+    return "in";
+  } finally { await run(env, "UPDATE users SET sync_lock = NULL WHERE id = ?", userId); }
+}
+// The students whose password is kept (class charts), one a minute while they're waiting for results: each hears when theirs are in.
+// meta 'results_job': { student: when to look next }.
+export async function resultsJob(env, { fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
+  const row = await one(env, "SELECT v FROM meta WHERE k = 'results_job'"); let next = {}; try { next = JSON.parse(row?.v || "{}") || {}; } catch (e) { /* starts over */ }
+  if (now < +((await one(env, "SELECT v FROM meta WHERE k = 'pesu_slow'"))?.v || 0)) return null; // PESU is asking for room
+  const ids = (await all(env, "SELECT id FROM users WHERE pw_enc IS NOT NULL AND status != 'expired' ORDER BY id")).map((r) => r.id), id = ids.find((x) => !(next[x] > now)); if (!id) return null;
+  const save = (at) => run(env, "INSERT INTO meta (k, v) VALUES ('results_job', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", JSON.stringify(Object.fromEntries(ids.filter((x) => next[x] || x === id).map((x) => [x, x === id ? at : next[x]]))));
+  await save(now + 10 * MIN); // taken: an overlapping run picks someone else
+  const no = resultsDue(await loadData(env, id)); if (!no) { await save(now + 12 * 3600e3); return "have"; }
+  const web = new PesuWeb({ fetchImpl }), out = await one(env, "SELECT 1 x FROM meta WHERE k = ? AND CAST(v AS INTEGER) > ?", outKey(no), now - 60 * DAY);
+  let got = "error", wait = 10 * MIN;
+  try {
+    const cred = await openPassword(env, await one(env, "SELECT id, srn, pw_enc FROM users WHERE id = ?", id));
+    if (!cred?.srn) throw Object.assign(new Error("unlock unreadable"), { code: "auth" });
+    const t0 = Date.now(); await web.login(cred.srn, cred.pw); got = await takeResults(env, id, web, now + Date.now() - t0);
+    wait = got === "not_yet" ? (out ? 3600e3 : 12 * 3600e3) : 12 * 3600e3;
+    if (got === "in") await pushUser(env, id, { fetchImpl, now });
+  } catch (e) { got = e.code || "error"; if (got === "auth") wait = 12 * 3600e3; /* chartJob tells them if the password changed */ }
+  await noteAsked(env, "results", web.requests, now); await save(now + wait); return got;
+}
 
 // ─── charts-password ───
 // The only use of a saved password: students who turned on class charts, at most once every 12 hours

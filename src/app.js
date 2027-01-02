@@ -1,4 +1,4 @@
-// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 7299f7f).
+// Parts of Predctr's src/app.js, copied word for word by scripts/publish-privacy.mjs (commit 773552a).
 // The rest of this file (marks alerts, rankings, scheduling, predictions and the screens' data) isn't published.
 
 // ─── session ───
@@ -50,7 +50,7 @@ async function dropFromBoards(env, u) {
     if (!person) return fail("human", "Couldn't check you're a person. Refresh Predctr and try again.", 403);
     try {
       const r = await signIn(env, b.srn, b.password, { now, share: b.share !== false, invite: typeof b.invite === "string" ? b.invite.slice(0, 40) : null, ip: ip ? visitorKey(ip) : null, abroad: isAbroad(req),
-        here: await currentUser(env, req, now), pin: b.pin, wait: b.wait, forgot: b.forgot === true, person: person === "ok", what: whatIs(req.headers.get("User-Agent")) });
+        here: await currentUser(env, req, now), pin: b.pin, wait: b.wait, forgot: b.forgot === true, person: person === "ok", what: whatIs(req.headers.get("User-Agent")), later: (p) => ctx?.waitUntil?.(p) });
       // Their other phones hear of it, after this one has its answer (/api/news has the words).
       if (r.again || r.wait) await linkedNow({ user: r.userId });
       if (r.wait) return json({ wait: r.wait }, 202);
@@ -83,6 +83,30 @@ async function dropFromBoards(env, u) {
   if (path === "/api/unlock" && method === "DELETE") {
     await env.DB.prepare("UPDATE users SET pw_enc = NULL WHERE id = ?").bind(u.id).run();
     return json({ ok: true, unlocked: false });
+  }
+
+// ─── results-typed ───
+// ESA results: the class-charts password if it was unlocked, else the one typed now, used once and never stored
+  if (path === "/api/results" && method === "POST") {
+    if (await matSlowed(env, u)) return fail("slow", "Too many tries at once. Wait a minute and try again.", 429);
+    if (!resultsDue(await loadData(env, u.id))) return json({ state: "have" });
+    const b = await body(req), web = new PesuWeb();
+    let cred = b.password ? null : await openPassword(env, u).catch(() => null), tries = null;
+    if (!cred || !cred.srn) {
+      const srn = String(b.srn || "").trim().toUpperCase();
+      if (!b.password || String(b.password).length > 200) return fail("need_password", "Enter your PESU password to get your results.", 400);
+      if (!/^PES[0-9A-Z]{6,16}$/.test(srn) || (await srnKey(env, srn)) !== u.srn && srn !== u.srn) return fail("srn", "Enter the SRN you signed in with.", 400);
+      tries = await startTry(env, { fp: u.srn, now }); // counted before PESU is asked, as at sign-in
+      if (!tries.ok) return fail("rate", tryError(tries).message, 429);
+      cred = { srn, pw: String(b.password) };
+    }
+    try { await web.login(cred.srn, cred.pw); if (tries) { await tries.right(); tries = null; } return json({ state: await takeResults(env, u.id, web, Date.now()) }); }
+    catch (e) {
+      if (e.code === "auth") return fail(tries ? "auth" : "need_password", tries ? "PESU Academy didn't accept that password." : "Your saved PESU password stopped working. Enter it again.", tries ? 401 : 400);
+      if (tries) await tries.undo();
+      if (e.code === "busy") return fail("busy", e.message, 409);
+      return fail("pesu", "PESU's website isn't answering right now. Lots of people are checking results. Try again in a few minutes.", 502);
+    } finally { await noteAsked(env, "results", web.requests, now); }
   }
 
 // ─── study-password ───
